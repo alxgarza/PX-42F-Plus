@@ -659,6 +659,9 @@ bool vartype_equals(const vartype *v1, const vartype *v2, bool real_complex) {
             return xd->compatMode == yd->compatMode
                 && string_equals(xd->text, xd->length, yd->text, yd->length);
         }
+        case TYPE_UNIT: {
+            return generic_comparison(v1, v2, 'E') == ERR_YES;
+        }
         case TYPE_DIR_REF: {
             vartype_dir_ref *x = (vartype_dir_ref *) v1;
             vartype_dir_ref *y = (vartype_dir_ref *) v2;
@@ -1225,8 +1228,6 @@ void print_text(const char *text, int length, bool left_justified) {
         char c = text[i];
         if (flags.f.lowercase_print && (c & 127) >= 'A' && (c & 127) <= 'Z')
             c += 32;
-        else if (c == 10)
-            c = (char) 138;
         buf[bufptr++] = c;
     }
 
@@ -2075,11 +2076,9 @@ int vartype2string(const vartype *v, char *buf, int buflen, int max_mant_digits)
 
         case TYPE_COMPLEX: {
             phloat x, y;
-            char *x_buf = (char *) malloc(disp_c);
-            freer f1(x_buf);
+            char x_buf[50];
             int x_len;
-            char *y_buf = (char *) malloc(disp_c);
-            freer f2(y_buf);
+            char y_buf[50];
             int y_len;
             int i, ret_len;
 
@@ -2093,22 +2092,22 @@ int vartype2string(const vartype *v, char *buf, int buflen, int max_mant_digits)
                 y = ((vartype_complex *) v)->im;
             }
 
-            x_len = phloat2string(x, x_buf, disp_c,
+            x_len = phloat2string(x, x_buf, 50,
                                   0, digits, dispmode,
                                   flags.f.thousands_separators,
                                   max_mant_digits);
-            y_len = phloat2string(y, y_buf, disp_c,
+            y_len = phloat2string(y, y_buf, 50,
                                   0, digits, dispmode,
                                   flags.f.thousands_separators,
                                   max_mant_digits);
 
             if (x_len + y_len + 2 > buflen) {
                 /* Too long? Fall back on ENG 2 */
-                x_len = phloat2string(x, x_buf, disp_c,
+                x_len = phloat2string(x, x_buf, 50,
                                       0, 2, 2,
                                       flags.f.thousands_separators,
                                       max_mant_digits);
-                y_len = phloat2string(y, y_buf, disp_c,
+                y_len = phloat2string(y, y_buf, 50,
                                       0, 2, 2,
                                       flags.f.thousands_separators,
                                       max_mant_digits);

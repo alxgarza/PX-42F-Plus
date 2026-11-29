@@ -1237,8 +1237,9 @@ bool no_keystrokes_yet;
  * Version 57: 1.5    Shifted CUSTOM & prog menu assignments
  * Version 58: 1.5.2  Added third row to BASE->FLOAT menu
  * Version 59: 1.5.2  User-controllable LTOP/ATOP order
+ * Version 60: 1.5.3  RTN improvements for KEYX and direct XEQ mapping
  */
-#define PLUS42_VERSION 59
+#define PLUS42_VERSION 60
 
 
 /*******************/
@@ -1250,13 +1251,13 @@ struct rtn_stack_entry {
     int4 prgm;
     int4 pc;
     int4 get_prgm() {
-        int4 p = prgm & 0x0fffffff;
-        if ((p & 0x08000000) != 0)
-            p |= 0xf0000000;
+        int4 p = prgm & 0x03ffffff;
+        if ((p & 0x02000000) != 0)
+            p |= 0xfc000000;
         return p;
     }
     void set_prgm(int4 prgm) {
-        this->prgm = prgm & 0x0fffffff;
+        this->prgm = prgm & 0x03ffffff;
     }
     bool has_matrix() {
         return (prgm & 0x80000000) != 0;
@@ -1294,8 +1295,20 @@ struct rtn_stack_entry {
         else
             prgm &= 0xefffffff;
     }
-    bool is_special() {
+    bool is_keymap_xeq() {
         return (prgm & 0x08000000) != 0;
+    }
+    void set_keymap_xeq() {
+        prgm |= 0x08000000;
+    }
+    bool is_progmenu_xeq() {
+        return (prgm & 0x04000000) != 0;
+    }
+    void set_progmenu_xeq() {
+        prgm |= 0x04000000;
+    }
+    bool is_special() {
+        return (prgm & 0x02000000) != 0;
     }
 };
 
@@ -4174,7 +4187,13 @@ bool find_global_label(const arg_struct *arg, pgm_index *prgm, int4 *pc, int *id
     return false;
 }
 
-int push_rtn_addr(pgm_index prgm, int4 pc) {
+/* RTN address 'type':
+ * 0: normal
+ * 1: KEYX. If we return due to RTNERR, don't step back one line.
+ * 2: Direct XEQ mapping. Always stop on return, and also, if we return
+ *    due to RTNERR, don't step back one line.
+ */
+int push_rtn_addr(pgm_index prgm, int4 pc, int type) {
     if (rtn_level == MAX_RTN_LEVEL)
         return ERR_RTN_STACK_FULL;
     if (rtn_level == rtn_stack_capacity) {
@@ -4185,9 +4204,14 @@ int push_rtn_addr(pgm_index prgm, int4 pc) {
         rtn_stack_capacity = new_rtn_stack_capacity;
         rtn_stack = new_rtn_stack;
     }
-    rtn_stack[rtn_level].dir = prgm.dir;
-    rtn_stack[rtn_level].set_prgm(prgm.idx);
-    rtn_stack[rtn_level].pc = pc;
+    rtn_stack_entry *entry = rtn_stack + rtn_level;
+    entry->dir = prgm.dir;
+    entry->set_prgm(prgm.idx);
+    entry->pc = pc;
+    if (type == 1)
+        entry->set_progmenu_xeq();
+    else if (type == 2)
+        entry->set_keymap_xeq();
     rtn_level++;
     if (prgm.idx == -2)
         rtn_solve_active = true;
@@ -4920,7 +4944,8 @@ int rtn(int err) {
     pgm_index newprgm;
     int4 newpc;
     bool stop;
-    pop_rtn_addr(&newprgm, &newpc, &stop);
+    int type;
+    pop_rtn_addr(&newprgm, &newpc, &stop, &type);
     if (newprgm.idx < 0) {
         switch (newprgm.idx) {
             case -1:
@@ -4936,6 +4961,12 @@ int rtn(int err) {
             case -5: return return_to_plot(false, stop);
             default: return ERR_INTERNAL_ERROR;
         }
+    } else if (type == 2) {
+        current_prgm = newprgm;
+        pc = newpc;
+        if (err != ERR_NONE)
+            display_error(err);
+        return ERR_STOP;
     } else {
         current_prgm = newprgm;
         pc = newpc;
@@ -4983,12 +5014,15 @@ int rtn_with_error(int err) {
     }
     pgm_index newprgm;
     int4 newpc;
-    pop_rtn_addr(&newprgm, &newpc, &stop);
+    int type;
+    pop_rtn_addr(&newprgm, &newpc, &stop, &type);
     if (newprgm.idx >= 0) {
         // Stop on the calling XEQ, not the RTNERR
         current_prgm = newprgm;
         int line = pc2line(newpc);
-        set_old_pc(line2pc(line - 1));
+        if (type == 0)
+            line--;
+        set_old_pc(line2pc(line));
     }
     set_caught(false);
     return err;
@@ -5009,7 +5043,7 @@ bool need_fstart() {
     }
 }
 
-void pop_rtn_addr(pgm_index *prgm, int4 *pc, bool *stop) {
+void pop_rtn_addr(pgm_index *prgm, int4 *pc, bool *stop, int *type) {
     if (rtn_level == 0 ? rtn_level_0_has_matrix_entry : rtn_stack[rtn_level - 1].has_matrix()) {
         vartype_list *list = (vartype_list *) recall_and_purge_private_var("MAT", 3);
         if (list != NULL) {
@@ -5049,6 +5083,8 @@ void pop_rtn_addr(pgm_index *prgm, int4 *pc, bool *stop) {
     }
     remove_locals();
     if (rtn_level == 0) {
+        if (type != NULL)
+            *type = 0;
         if (rtn_after_last_rtn_prgm != -1) {
             prgm->set(rtn_after_last_rtn_dir, rtn_after_last_rtn_prgm);
             *pc = rtn_after_last_rtn_pc;
@@ -5064,8 +5100,11 @@ void pop_rtn_addr(pgm_index *prgm, int4 *pc, bool *stop) {
         rtn_level_0_has_func_state = false;
     } else {
         rtn_level--;
-        prgm->set(rtn_stack[rtn_level].dir, rtn_stack[rtn_level].get_prgm());
-        *pc = rtn_stack[rtn_level].pc;
+        rtn_stack_entry *entry = rtn_stack + rtn_level;
+        if (type != NULL)
+            *type = entry->is_progmenu_xeq() ? 1 : entry->is_keymap_xeq() ? 2 : 0;
+        prgm->set(entry->dir, entry->get_prgm());
+        *pc = entry->pc;
         if (rtn_stop_level >= rtn_level) {
             *stop = true;
             rtn_stop_level = -1;

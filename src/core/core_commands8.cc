@@ -822,67 +822,79 @@ const unitdef units[] = {
 };
 
 static const unitdef *find_unit(std::string s, int *exponent, vartype **user, std::string *un) {
-    *exponent = 0;
-    while (true) {
-        int idx = 0;
-        const char *cs = s.c_str();
-        while (true) {
-            const char *us = units[idx].name;
-            if (us == NULL)
+    for (int i = 0; i < 6; i++) {
+        // i = 0: try built-in unit, no prefixes
+        // i = 1: try built-in unit, single-character prefix
+        // i = 2: try built-in unit, 'da' prefix
+        // i = 3: try user-defined unit, no prefixes
+        // i = 4: try user-defined unit, single-character prefix
+        // i = 5: try user-defined unit, 'da' prefix
+        std::string s2;
+        switch (i % 3) {
+            case 0:
+                s2 = s;
+                *exponent = 0;
                 break;
-            if (strcmp(us, cs) == 0)
-                return units + idx;
-            idx++;
-        }
-        // Not in units table; look for user-defined unit...
-        vartype *v = recall_var(s.c_str(), (int) s.length());
-        if (v != NULL && (v->type == TYPE_REAL || v->type == TYPE_UNIT)) {
-            *user = v;
-            *un = s;
-            return NULL;
-        }
-        if (*exponent == -1 && s.length() > 1) {
-            // Starts with a 'd' and still has 2 characters or more left;
-            // try the 'da' prefix...
-            if (s[0] == 'a') {
+            case 1:
+                if (s.length() < 2)
+                    continue;
+                switch (s[0]) {
+                    case 'Q': *exponent = 30; break;
+                    case 'R': *exponent = 27; break;
+                    case 'Y': *exponent = 24; break;
+                    case 'Z': *exponent = 21; break;
+                    case 'E': *exponent = 18; break;
+                    case 'P': *exponent = 15; break;
+                    case 'T': *exponent = 12; break;
+                    case 'G': *exponent = 9; break;
+                    case 'M': *exponent = 6; break;
+                    case 'k': *exponent = 3; break;
+                    case 'h': *exponent = 2; break;
+                    case 'd': *exponent = -1; break;
+                    case 'c': *exponent = -2; break;
+                    case 'm': *exponent = -3; break;
+                    case '\21': *exponent = -6; break;
+                    case 'n': *exponent = -9; break;
+                    case 'p': *exponent = -12; break;
+                    case 'f': *exponent = -15; break;
+                    case 'a': *exponent = -18; break;
+                    case 'z': *exponent = -21; break;
+                    case 'y': *exponent = -24; break;
+                    case 'r': *exponent = -27; break;
+                    case 'q': *exponent = -30; break;
+                    default: continue;
+                }
+                s2 = s.substr(1, s.length() - 1);
+                break;
+            case 2:
+                if (s.length() < 3 || s[0] != 'd' || s[1] != 'a')
+                    continue;
                 *exponent = 1;
-                s = s.substr(1, s.length() - 1);
-                continue;
+                s2 = s.substr(2, s.length() - 2);
+                break;
+        }
+        const char *cs = s2.c_str();
+        if (i < 3) {
+            int idx = 0;
+            while (true) {
+                const char *us = units[idx].name;
+                if (us == NULL)
+                    break;
+                if (strcmp(us, cs) == 0)
+                    return units + idx;
+                idx++;
+            }
+        } else {
+            vartype *v = recall_var(cs, (int) s2.length());
+            if (v != NULL && (v->type == TYPE_REAL || v->type == TYPE_UNIT)) {
+                *user = v;
+                *un = s2;
+                return NULL;
             }
         }
-        if (*exponent != 0 || s.length() == 1) {
-            *user = NULL;
-            return NULL;
-        }
-        char prefix = s[0];
-        switch (prefix) {
-            case 'Q': *exponent = 30; break;
-            case 'R': *exponent = 27; break;
-            case 'Y': *exponent = 24; break;
-            case 'Z': *exponent = 21; break;
-            case 'E': *exponent = 18; break;
-            case 'P': *exponent = 15; break;
-            case 'T': *exponent = 12; break;
-            case 'G': *exponent = 9; break;
-            case 'M': *exponent = 6; break;
-            case 'k': *exponent = 3; break;
-            case 'h': *exponent = 2; break;
-            case 'd': *exponent = -1; break;
-            case 'c': *exponent = -2; break;
-            case 'm': *exponent = -3; break;
-            case '\21': *exponent = -6; break;
-            case 'n': *exponent = -9; break;
-            case 'p': *exponent = -12; break;
-            case 'f': *exponent = -15; break;
-            case 'a': *exponent = -18; break;
-            case 'z': *exponent = -21; break;
-            case 'y': *exponent = -24; break;
-            case 'r': *exponent = -27; break;
-            case 'q': *exponent = -30; break;
-            default: *user = NULL; return NULL;
-        }
-        s = s.substr(1, s.length() - 1);
     }
+    *user = NULL;
+    return NULL;
 }
 
 /* Hack to get things to compile in Ubuntu 14.04 */

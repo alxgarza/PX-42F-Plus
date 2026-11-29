@@ -23,6 +23,7 @@
 #include "core_display.h"
 #include "core_parser.h"
 #include "core_variables.h"
+#include "core_commands3.h"
 
 
 equation_data::~equation_data() {
@@ -966,14 +967,44 @@ int store_var(const char *name, int namelength, vartype *value, bool local /* = 
         lv->flags = 0;
         lv->value = value;
     } else {
-        /* Update existing vaiable */
+        /* Update existing variable */
         if ((matedit_mode == 1 || matedit_mode == 3)
                 && matedit_dir == varindex.dir
                 && string_equals(name, namelength, matedit_name, matedit_length)) {
             if (matedit_mode == 1)
                 matedit_i = matedit_j = 0;
-            else
+            else if (matedit_stack_depth > 0)
                 return ERR_RESTRICTED_OPERATION;
+            else {
+                /* Allow update only if dimensions don't change */
+                int4 rows, columns;
+                int err = matedit_get_dim(&rows, &columns);
+                if (err != ERR_NONE)
+                    /* Shouldn't happen */
+                    return ERR_INTERNAL_ERROR;
+                switch (value->type) {
+                    case TYPE_REALMATRIX: {
+                        vartype_realmatrix *rm = (vartype_realmatrix *) value;
+                        if (rows != rm->rows || columns != rm->columns)
+                            return ERR_RESTRICTED_OPERATION;
+                        break;
+                    }
+                    case TYPE_COMPLEXMATRIX: {
+                        vartype_complexmatrix *cm = (vartype_complexmatrix *) value;
+                        if (rows != cm->rows || columns != cm->columns)
+                            return ERR_RESTRICTED_OPERATION;
+                        break;
+                    }
+                    case TYPE_LIST: {
+                        vartype_list *list = (vartype_list *) value;
+                        if (rows != list->size || columns != 1)
+                            return ERR_RESTRICTED_OPERATION;
+                        break;
+                    }
+                    default:
+                        return ERR_RESTRICTED_OPERATION;
+                }
+            }
         }
         free_vartype(varindex.value());
         varindex.set_value(value);

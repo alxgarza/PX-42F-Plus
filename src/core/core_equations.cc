@@ -3274,6 +3274,69 @@ static int keydown_list(int key, bool shift, int *repeat) {
             redisplay();
             return 1;
         }
+        case 2048 + CMD_SIGMAADD: {
+            if (selected_row == -1 || selected_row == num_eqns) {
+                squeak();
+                return 1;
+            }
+            vartype *v = dup_vartype(eqns->array->data[selected_row]);
+            if (v == NULL) {
+                nomem2:
+                free_vartype(v);
+                show_error(ERR_INSUFFICIENT_MEMORY);
+                return 1;
+            }
+            if (sp == -1 || stack[sp]->type != TYPE_LIST) {
+                vartype_list *list = (vartype_list *) new_list(1);
+                if (list == NULL)
+                    goto nomem2;
+                list->array->data[0] = v;
+                v = NULL;
+                if (recall_result((vartype *) list) != ERR_NONE)
+                    goto nomem2;
+            } else {
+                vartype_list *list = (vartype_list *) stack[sp];
+                for (int4 i = 0; i < list->size; i++)
+                    if (vartype_equals(list->array->data[i], v)) {
+                        squeak();
+                        free_vartype(v);
+                        return 1;
+                    }
+                if (!disentangle((vartype *) list))
+                    goto nomem2;
+                vartype **new_data = (vartype **) realloc(list->array->data, (list->size + 1) * sizeof(vartype *));
+                if (new_data == NULL)
+                    goto nomem2;
+                list->array->data = new_data;
+                list->array->data[list->size++] = v;
+            }
+            return 1;
+        }
+        case 2048 + CMD_SIGMASUB: {
+            if (selected_row == -1 || selected_row == num_eqns || sp == -1 || stack[sp]->type != TYPE_LIST) {
+                squeak();
+                return 1;
+            }
+            vartype_list *list = (vartype_list *) stack[sp];
+            if (!disentangle((vartype *) list)) {
+                show_error(ERR_INSUFFICIENT_MEMORY);
+                return 1;
+            }
+            vartype *v = eqns->array->data[selected_row];
+            bool found = false;
+            for (int4 i = 0; i < list->size; i++) {
+                if (vartype_equals(list->array->data[i], v)) {
+                    free_vartype(list->array->data[i]);
+                    memmove(list->array->data + i, list->array->data + i + 1, (list->size - i - 1) * sizeof(vartype *));
+                    list->size--;
+                    i--;
+                    found = true;
+                }
+            }
+            if (!found)
+                squeak();
+            return 1;
+        }
         case 2048 + CMD_PLOT_M: {
             /* GRAPH */
             if (selected_row == -1 || selected_row == num_eqns) {

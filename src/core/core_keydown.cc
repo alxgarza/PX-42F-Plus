@@ -52,20 +52,19 @@ static int handle_dcm_xeq() {
             return cmd;
     }
 
-    pending_command = CMD_XEQ;
     if (flags.f.prgm_mode) {
         if (!current_prgm.is_editable()) {
             display_error(ERR_RESTRICTED_OPERATION);
         } else if (current_prgm.is_locked()) {
             display_error(ERR_PROGRAM_LOCKED);
         } else {
-            store_command_after(&pc, pending_command,
-                                        &pending_command_arg, NULL);
+            store_command_after(&pc, CMD_XEQ, &pending_command_arg, NULL);
             move_prgm_highlight(1);
         }
         pending_command = CMD_NONE;
         redisplay();
-    }
+    } else
+        pending_command = CMD_XEQMAP;
     return CMD_NONE;
 }
 

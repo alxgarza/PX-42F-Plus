@@ -206,7 +206,11 @@ static int generic_sto_completion(int error, vartype *res) {
         // destination's dimensions to change.)
         int4 i = matedit_i;
         int4 j = matedit_j;
-        store_var(temp_arg.val.text, temp_arg.length, res);
+        int err = store_var(temp_arg.val.text, temp_arg.length, res);
+        if (err != ERR_NONE) {
+            free_vartype(res);
+            return err;
+        }
         if (preserve_ij) {
             matedit_i = i;
             matedit_j = j;
