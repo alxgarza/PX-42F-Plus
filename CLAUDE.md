@@ -18,7 +18,7 @@ can be cherry-picked between them.
   ALPHA), the HP-41 Time Module's own XROM codes (`a680` + n for 26,n), or for the PX's own commands XROM 0 (`a000` + n, from 0,1; no HP-41 module uses it, and Thomas Okken has left it to the PX). If Plus42 ever takes a code of ours the script stops and ours moves. `free42_app.cc` and `shell.cc` are the PX's own (names kept from the Free42
   port). Plus42 needs C++ exceptions (`std::bad_alloc`) and `PICO_MALLOC_PANIC=0`.
 - Plus42 can't read Free42 `.f42` states (different magic); state files are `.p42`.
-- Now Plus42 1.5.2 (`PLUS42_VERSION` in `settings_menu.c`, the Info screen). Updating:
+- Now Plus42 1.5.4 (`PX_PLUS42_RELEASE` in `plus42_release.h`: the Info screen, and `shell_platform()`, whose start IDENT turns into its number). Updating:
   `tools/update_plus42.sh [NEW_TAG]` (src/core/ committed first): in `plus42-upstream/` it fetches the tag,
   `git merge-file`s each changed `common/` file into `src/core/` (old tag = base), but not `core_tables.*`,
   fast-forwards its master, runs `tools/px_core_tables.py`, sets `PLUS42_VERSION`, runs `tests/run.sh`;

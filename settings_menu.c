@@ -48,7 +48,7 @@
 /* The Plus42 release src/core was taken from (plus42-upstream/HISTORY),
  * and the Intel Decimal Floating-Point Math Library it computes with
  * (third_party/IntelRDFPMathLib20U1). */
-#define PLUS42_VERSION  "1.5.2"
+#include "plus42_release.h"
 #define INTEL_LIB_VERSION "2.0 Update 1"
 
 /* HP-42S key codes, as free42_key_code() returns them. */
@@ -971,7 +971,7 @@ static edit_result_t do_info(void) {
     /* Two columns, both left aligned: every label padded to INFO_LABEL. */
 #define INFO_LABEL "%-10s"
     char lines[7][40];
-    snprintf(lines[0], sizeof(lines[0]), INFO_LABEL "%s, Thomas Okken", "Plus42", PLUS42_VERSION);
+    snprintf(lines[0], sizeof(lines[0]), INFO_LABEL "%s, Thomas Okken", "Plus42", PX_PLUS42_RELEASE);
     snprintf(lines[1], sizeof(lines[1]), INFO_LABEL "Alex Garza", "Port");
     snprintf(lines[2], sizeof(lines[2]), INFO_LABEL "Intel %s", "Decimal", INTEL_LIB_VERSION);
     snprintf(lines[3], sizeof(lines[3]), INFO_LABEL "%s, %s", "Firmware", PICO_PROGRAM_VERSION_STRING, __DATE__);

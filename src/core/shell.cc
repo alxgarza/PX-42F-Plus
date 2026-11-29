@@ -4,6 +4,7 @@
  * keyboard are free42_app.cc's.
  */
 
+#include "plus42_release.h"
 #include <stdio.h>
 #include <malloc.h>
 
@@ -70,8 +71,10 @@ int my_remove(const char *name) {
     return statefs_remove(name);
 }
 
+/* Plus42's release, then the platform (shell.h): IDENT's number is made
+ * from the release (plus42_release.h). */
 const char *shell_platform() {
-    return "0.1 Pico2";
+    return PX_PLUS42_RELEASE " PX-42F";
 }
 
 /* 0-9 = TONE n (and BEEP), 10 = the error squeak: /SOUNDS/TONES/TONEn.wav,

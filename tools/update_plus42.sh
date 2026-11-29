@@ -5,17 +5,18 @@
 #   tools/update_plus42.sh [NEW_TAG]       (default: Thomas's newest tag)
 #   tools/update_plus42.sh --from TAG [NEW_TAG]
 #
-# The old release is PLUS42_VERSION in settings_menu.c ("1.5.2" = tag v1.5.2)
+# The old release is PX_PLUS42_RELEASE in plus42_release.h ("1.5.2" = tag v1.5.2)
 # unless --from names it. For each file of src/core/ that is Plus42's own
 # (it exists in plus42-upstream/common/) and changed between the two tags,
 # a three-way merge: the old tag is the base, our file one side, the new tag
 # the other, so our patches stay and Thomas's changes come in. Not
 # core_tables.*: tools/px_core_tables.py writes them from upstream's.
 # Upstream's master is fast-forwarded to the new tag first; after the merges
-# the tables are regenerated, PLUS42_VERSION is set, and tests/run.sh runs.
+# the tables are regenerated, PX_PLUS42_RELEASE is set (the Info screen and
+# IDENT's number), and tests/run.sh runs.
 #
-# Needs src/core/ and settings_menu.c committed first: a merge that went
-# wrong is undone with "git checkout -- src/core settings_menu.c", and a
+# Needs src/core/ and plus42_release.h committed first: a merge that went
+# wrong is undone with "git checkout -- src/core plus42_release.h", and a
 # second run can't merge the same changes twice.
 set -e
 cd "$(dirname "$0")/.."
@@ -29,15 +30,15 @@ fi
 NEW=$1
 
 [ -d "$UP/.git" ] || { echo "No $UP/ (git clone https://codeberg.org/thomasokken/plus42desktop.git $UP)"; exit 1; }
-if ! git diff --quiet HEAD -- src/core settings_menu.c; then
-    echo "src/core/ or settings_menu.c has uncommitted changes: commit them first."
+if ! git diff --quiet HEAD -- src/core plus42_release.h; then
+    echo "src/core/ or plus42_release.h has uncommitted changes: commit them first."
     exit 1
 fi
 
 echo "Fetching Plus42's tags"
 git -C "$UP" fetch -q --tags origin
 if [ -z "$OLD" ]; then
-    OLD=v$(sed -n 's/^#define PLUS42_VERSION *"\(.*\)"/\1/p' settings_menu.c)
+    OLD=v$(sed -n 's/^#define PX_PLUS42_RELEASE *"\(.*\)"/\1/p' plus42_release.h)
 fi
 [ -n "$NEW" ] || NEW=$(git -C "$UP" tag --sort=-creatordate | head -1)
 for tag in "$OLD" "$NEW"; do
@@ -76,7 +77,7 @@ while IFS=$'\t' read -r status path; do
 done < <(git -C "$UP" diff --name-status --no-renames "$OLD" "$NEW" -- common)
 
 python3 -I tools/px_core_tables.py
-sed -i '' "s/^#define PLUS42_VERSION .*/#define PLUS42_VERSION  \"${NEW#v}\"/" settings_menu.c
+sed -i '' "s/^#define PX_PLUS42_RELEASE .*/#define PX_PLUS42_RELEASE \"${NEW#v}\"/" plus42_release.h
 
 echo
 echo "Merged cleanly: ${merged[*]:-none}"
