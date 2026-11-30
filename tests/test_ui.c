@@ -24,9 +24,11 @@ static int failures;
 
 static const int *script;
 static int beeps;
+static char tab[6][8]; /* the tab row as drawn: cleared by a fill over it */
 
 static void fill(int x, int y, int w, int h, int black) {
-    (void) x, (void) y, (void) w, (void) h, (void) black;
+    if (!black && y <= UI_TABS_Y && y + h >= PX_SCREEN_H && x == 0 && w == PX_SCREEN_W)
+        memset(tab, 0, sizeof(tab));
 }
 /* The text rows drawn in the last frame, by y: the viewer's lines. */
 static char drawn[PX_SCREEN_H][64];
@@ -38,6 +40,8 @@ static int text(int x, int y, const char *s, int font, int inverse) {
         snprintf(drawn[y], sizeof(drawn[y]), "%s", s);
     if (y == UI_TABS_Y && x >= PX_SCREEN_W * 5 / 6)
         snprintf(f6, sizeof(f6), "%s", s);
+    if (y == UI_TABS_Y)
+        snprintf(tab[x * 6 / PX_SCREEN_W], sizeof(tab[0]), "%s", s);
     return x + (int) strlen(s) * (font == PX_FONT_LARGE ? 11 : 8);
 }
 static int text_width(const char *s, int font) {
@@ -345,6 +349,43 @@ static void dialog(void) {
     CHECK(ui_dialog(&port, PX_UI_ICON_CAUTION, "Delete?", NULL, "CANCEL") == PX_UI_QUIT, "dialog: quit");
 }
 
+static const char *tab_row(void) {
+    static char out[64];
+    out[0] = 0;
+    for (int i = 0; i < 6; i++)
+        snprintf(out + strlen(out), sizeof(out) - strlen(out), "%s%s", i ? "|" : "", tab[i]);
+    return out;
+}
+
+static void menus(void) {
+    static const char *const two[] = {"SAVE", "", "LOAD"};
+    px_ui_menu_t m = {two, 3, 0};
+    ui_menu_draw(&port, &m);
+    CHECK(strcmp(tab_row(), "SAVE||LOAD|||") == 0, "short menu: %s", tab_row());
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 2)) == 2, "short menu: F3 picks LOAD");
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 1)) == PX_UI_MENU_OTHER, "short menu: a blank tab");
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 5)) == PX_UI_MENU_OTHER, "short menu: no MORE");
+
+    static const char *const twelve[] = {"NEW", "EDIT", "DEL", "SAVE", "LOAD", "USE",
+                                         "MOVE", "FAV", "UNFAV", "DONE", "START", "INFO"};
+    m = (px_ui_menu_t) {twelve, 12, 0};
+    ui_menu_draw(&port, &m);
+    CHECK(strcmp(tab_row(), "NEW|EDIT|DEL|SAVE|LOAD|MORE") == 0, "page 1: %s", tab_row());
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 4)) == 4, "page 1: F5 picks LOAD");
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 5) | PX_KEY_RELEASED) == PX_UI_MENU_OTHER, "a key let go");
+    CHECK(ui_menu_key(&port, &m, PX_KEY_ENTER) == PX_UI_MENU_OTHER && m.page == 0, "another key");
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 5)) == PX_UI_MENU_MORE && m.page == 1, "MORE: page 2");
+    CHECK(strcmp(tab_row(), "USE|MOVE|FAV|UNFAV|DONE|MORE") == 0, "page 2: %s", tab_row());
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 0)) == 5, "page 2: F1 picks USE");
+    ui_menu_key(&port, &m, PX_KEY(0, 5));
+    CHECK(strcmp(tab_row(), "START|INFO||||MORE") == 0, "page 3, blanks cleared: %s", tab_row());
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 1)) == 11 && ui_menu_key(&port, &m, PX_KEY(0, 3)) == PX_UI_MENU_OTHER,
+          "page 3: INFO, then past the end");
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 5)) == PX_UI_MENU_MORE && m.page == 0, "MORE wraps to page 1");
+    m.page = 9;
+    CHECK(ui_menu_key(&port, &m, PX_KEY(0, 0)) == 0 && m.page == 0, "a page out of range: the first");
+}
+
 int main(void) {
     letters_are_alpha_mode();
     date_picker();
@@ -355,6 +396,7 @@ int main(void) {
     forms();
     viewer();
     dialog();
+    menus();
     if (failures) {
         printf("UI: %d failed\n", failures);
         return 1;

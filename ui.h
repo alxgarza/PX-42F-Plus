@@ -71,6 +71,10 @@ int ui_date(const ui_port_t *p, const char *title, int *year, int *month, int *d
 int ui_time(const ui_port_t *p, const char *title, const char *prompt, int *hours, int *minutes, int *seconds,
             int flags);
 
+/* Soft menus (px_ui_menu_t): a page in the tab row, and a key for it. */
+void ui_menu_draw(const ui_port_t *p, const px_ui_menu_t *m);
+int ui_menu_key(const ui_port_t *p, px_ui_menu_t *m, int key);
+
 /* What a form's row shows for a field: the value, or `shown`. */
 void ui_field_value(const px_ui_field_t *f, char *buf, int size);
 

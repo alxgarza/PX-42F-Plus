@@ -129,7 +129,7 @@ static void check_tab(int i, const char *t) {
     static const char *const words[] = {
         "SAVE",  "LOAD",  "USE",   "NEW",   "EDIT", "DEL",
         "RENAM", "IMPRT", "EXPRT", "FORMT", "START", "MOVE",  "FAV",   "UNFAV", "DONE",
-        "ENTER", "REPLC", "APPLY", "BACK",  "CANCL", "PAGE1", "PAGE2", "INFO", "\x10",  "\x0f",  "\x10MON", "MON\x0f", "\x10YR", "YR\x0f"};
+        "ENTER", "REPLC", "APPLY", "BACK",  "CANCL", "PAGE1", "PAGE2", "INFO", "\x10",  "\x0f",  "\x10MON", "MON\x0f", "\x10YR", "YR\x0f", "MORE"};
     bool ok = false;
     for (size_t w = 0; w < sizeof(words) / sizeof(words[0]); w++)
         ok = ok || strcmp(t, words[w]) == 0;
@@ -170,6 +170,45 @@ void ui_tabs(const ui_port_t *p, const char *const *tabs) {
         text[len] = 0;
         p->text(x0 + ((x1 - x0 + 1) - len * UI_CHAR_W) / 2, UI_TABS_Y, text, PX_FONT_SMALL, 1);
     }
+}
+
+/* A menu's pages: one up to six items, else five a page and MORE. */
+static int menu_pages(const px_ui_menu_t *m) {
+    return m->count <= 6 ? 1 : (m->count + 4) / 5;
+}
+
+/* The item on soft key `slot` of the page shown: its index, -1 none, -2 MORE. */
+static int menu_item(const px_ui_menu_t *m, int slot) {
+    if (menu_pages(m) == 1)
+        return slot < m->count ? slot : -1;
+    if (slot == 5)
+        return -2;
+    int i = m->page * 5 + slot;
+    return i < m->count ? i : -1;
+}
+
+void ui_menu_draw(const ui_port_t *p, const px_ui_menu_t *m) {
+    const char *tabs[6];
+    for (int slot = 0; slot < 6; slot++) {
+        int i = menu_item(m, slot);
+        tabs[slot] = i == -2 ? "MORE" : i >= 0 ? m->items[i] : "";
+    }
+    p->fill(0, UI_TABS_Y, PX_SCREEN_W, PX_SCREEN_H - UI_TABS_Y, 0);
+    ui_tabs(p, tabs);
+}
+
+int ui_menu_key(const ui_port_t *p, px_ui_menu_t *m, int key) {
+    if (m->page < 0 || m->page >= menu_pages(m))
+        m->page = 0;
+    if (key < 0 || (key & PX_KEY_RELEASED) || PX_KEY_ROW(key) != 0 || PX_KEY_COL(key) > 5)
+        return PX_UI_MENU_OTHER;
+    int i = menu_item(m, PX_KEY_COL(key));
+    if (i == -2) {
+        m->page = (m->page + 1) % menu_pages(m);
+        ui_menu_draw(p, m);
+        return PX_UI_MENU_MORE;
+    }
+    return i >= 0 && m->items[i][0] != 0 ? i : PX_UI_MENU_OTHER;
 }
 
 /* A picture, a row a string ('#' black) up to a NULL, at x, y. */

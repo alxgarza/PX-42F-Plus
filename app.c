@@ -371,6 +371,14 @@ static int api_ui_view_leave(const char *title, const char *text, const char *le
     return ui_view_leave(&app_ui, title, text, leave != NULL ? leave : "EXIT");
 }
 
+static void api_ui_menu_draw(const px_ui_menu_t *menu) {
+    ui_menu_draw(&app_ui, menu);
+}
+
+static int api_ui_menu_key(px_ui_menu_t *menu, int key) {
+    return ui_menu_key(&app_ui, menu, key);
+}
+
 /* Over the app's screen, which comes back after it; millis() stands still
  * meanwhile, so a game doesn't jump on after it, and the keys pressed in it
  * don't come to the app when they're let go. */
@@ -783,6 +791,8 @@ static const px_api_t api = {
         .ui_view = api_ui_view,
         .ui_dialog = api_ui_dialog,
         .ui_view_leave = api_ui_view_leave,
+        .ui_menu_draw = api_ui_menu_draw,
+        .ui_menu_key = api_ui_menu_key,
 };
 
 void app_folders(void) {
