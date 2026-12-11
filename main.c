@@ -453,10 +453,11 @@ static void core1_main(void)
     /* The calculator screen's fonts (/FONTS), under the same guard: a boot
      * that died loading one goes back to the built-in fonts. */
     if (powman_hw->scratch[7] == FONTS_LOADING_FLAG) {
-        printf("The last boot died loading a font (\"%s\", \"%s\") -- using the built-in fonts.\n",
-               px_settings.small_font, px_settings.large_font);
+        printf("The last boot died loading a font (\"%s\", \"%s\", \"%s\") -- using the built-in fonts.\n",
+               px_settings.small_font, px_settings.large_font, px_settings.mini_font);
         px_settings.small_font[0] = 0;
         px_settings.large_font[0] = 0;
+        px_settings.mini_font[0] = 0;
         settings_save();
     }
     powman_hw->scratch[7] = FONTS_LOADING_FLAG;

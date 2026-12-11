@@ -2117,14 +2117,32 @@ static edit_result_t preview_font(const display_font_t *font) {
 
 static char font_names[FONT_ITEM_COUNT][MAX_FONTS][FONT_NAME_MAX + 1];
 static const char *font_rows[FONT_ITEM_COUNT][MAX_FONTS + 1];
-static int font_pick[FONT_ITEM_COUNT], font_in_use[FONT_ITEM_COUNT];
+static int font_pick[FONT_ITEM_COUNT], font_in_use[FONT_ITEM_COUNT], font_count[FONT_ITEM_COUNT];
+
+/* A font whose folder holds no sheets pulls down Built-In alone, and picking
+ * it again did nothing: users took that for a font that won't change (the
+ * manual's shots show a sheet copied there). Say where the sheets go. */
+static int no_font_sheets(int field) {
+    static const char *const small[] = {"No small font sheets yet.", "", "Copy a 128 x 96 PNG into",
+                                        "/FONTS/SMALL with USB Drive.", "Start from a copy of",
+                                        "/FONTS/BUILTIN/SMALL.png."};
+    static const char *const large[] = {"No large font sheets yet.", "", "Copy a 175 x 135 PNG into",
+                                        "/FONTS/LARGE with USB Drive.", "Start from a copy of",
+                                        "/FONTS/BUILTIN/LARGE.png."};
+    static const char *const mini[] = {"No mini font sheets yet.", "", "Copy a 96 x 64 PNG into",
+                                       "/FONTS/MINI with USB Drive.", "Start from a copy of",
+                                       "/FONTS/BUILTIN/MINI.png."};
+    font_kind_t kind = font_item_kind[field];
+    const char *const *text = kind == FONT_SMALL ? small : kind == FONT_LARGE ? large : mini;
+    return show_message(font_items[field], text, 6, TABS("ENTER")) == EDIT_POWER_OFF ? PX_UI_QUIT : 0;
+}
 
 /* A font picked from its pull-down: loaded and shown, every character;
  * USE keeps it, EXIT goes back to the one in use. */
 static int font_changed(px_ui_form_t *form, int field, void *ctx) {
     (void) form, (void) ctx;
     if (font_pick[field] == font_in_use[field])
-        return 0;
+        return font_count[field] == 0 ? no_font_sheets(field) : 0;
     font_kind_t kind = font_item_kind[field];
     const char *title = font_items[field];
     char *setting = font_setting(kind);
@@ -2168,6 +2186,7 @@ static edit_result_t do_fonts(void) {
     px_ui_field_t fields[FONT_ITEM_COUNT];
     for (int f = 0; f < FONT_ITEM_COUNT; f++) {
         int count = fonts_list(font_item_kind[f], font_names[f], MAX_FONTS);
+        font_count[f] = count;
         const char *setting = font_setting(font_item_kind[f]);
         font_rows[f][0] = "Built-In";
         font_in_use[f] = 0;

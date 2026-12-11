@@ -53,7 +53,8 @@ PX_DRIVE="$TMP/drive" "$TMP/menu_shots" "$OUT" \
     EXIT \
     6 ENTER shot:fonts \
       ENTER shot:font_large DOWN ENTER shot:font_large_preview EXIT \
-      DOWN DOWN ENTER DOWN ENTER shot:font_mini_preview EXIT \
+      DOWN ENTER ENTER shot:font_none ENTER \
+      DOWN ENTER DOWN ENTER shot:font_mini_preview EXIT \
     EXIT \
     6 ENTER shot:sounds ENTER shot:key_sound EXIT EXIT \
     6 ENTER shot:printer ENTER shot:printer_pick DOWN DOWN ENTER shot:printer_ir ENTER DOWN ENTER shot:screen_print EXIT shot:printer_form \
