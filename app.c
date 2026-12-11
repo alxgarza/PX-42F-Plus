@@ -87,7 +87,7 @@ static const char *app_name(void);
 /* ON, waited out: held for EXIT_HOLD_OFF_MS it quits and turns off; let
  * go sooner, it asks "Quit NAME?" and quits on QUIT -- or, for an app that
  * asked (px->on_key()) and in a dialog, it's an ordinary key. ON_KEY: it's
- * the key; ON_QUIT; ON_STAY: nothing (STAY in the question). */
+ * the key; ON_QUIT; ON_STAY: nothing (CANCEL in the question). */
 enum { ON_KEY, ON_QUIT, ON_STAY };
 
 static int on_pressed(uint8_t row, uint8_t col) {
@@ -324,8 +324,10 @@ static void ui_beep(void) {
     sounds_play_tone(10, false);
 }
 
+/* F6 is BACK wherever a screen fills it in: EXIT only on an app's own top
+ * screen, which asks for it (the user's rule: EXIT is for quitting). */
 static const ui_port_t app_ui = {screen_fill, screen_text, screen_text_width, api_show, ui_key,
-                                 ui_shifted, ui_clock, ui_beep};
+                                 ui_shifted, ui_clock, ui_beep, "BACK"};
 
 static int api_ui_message(const char *title, const char *const *lines, int count, const char *const *tabs) {
     return ui_message(&app_ui, title, lines, count, tabs);
@@ -368,7 +370,7 @@ static int api_ui_view(const char *title, const char *text) {
 }
 
 static int api_ui_view_leave(const char *title, const char *text, const char *leave) {
-    return ui_view_leave(&app_ui, title, text, leave != NULL ? leave : "EXIT");
+    return ui_view_leave(&app_ui, title, text, leave != NULL ? leave : "BACK");
 }
 
 static void api_ui_menu_draw(const px_ui_menu_t *menu) {
@@ -409,7 +411,7 @@ static int api_ui_dialog(int icon, const char *text, const char *left, const cha
 static bool ask_quit(void) {
     char question[48];
     snprintf(question, sizeof(question), "Quit %.32s?", app_name());
-    return api_ui_dialog(PX_UI_ICON_CAUTION, question, "QUIT", "STAY") != PX_UI_BACK;
+    return api_ui_dialog(PX_UI_ICON_CAUTION, question, "QUIT", "CANCEL") != PX_UI_BACK;
 }
 
 static int api_ui_time(const char *title, const char *prompt, int *hours, int *minutes, int *seconds, int flags) {

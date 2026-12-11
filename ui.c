@@ -390,10 +390,11 @@ int ui_view_leave(const ui_port_t *p, const char *title, const char *text, const
     }
     /* A page keeps the last one's bottom line, to read on from. */
     int last = count > UI_ROWS ? count - UI_ROWS : 0, top = 0, page = UI_ROWS - 1;
-    const char *const tabs[6] = {"", "", "", "^", "\x0e", leave};
-    const char *const tabs_one[6] = {"", "", "", "", "", leave};
-    const char *const *shown = last > 0 ? tabs : tabs_one;
+    const char *shown[6] = {"", "", "", "", "", leave};
     while (true) {
+        /* ▲ ▼ only where there's more that way. */
+        shown[3] = top > 0 ? "^" : "";
+        shown[4] = top < last ? "\x0e" : "";
         p->fill(0, 0, PX_SCREEN_W, PX_SCREEN_H, 0);
         /* The page, n/of: the last one may start part of a page on. */
         char where[16];

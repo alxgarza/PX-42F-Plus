@@ -290,6 +290,20 @@ static void viewer(void) {
     ui_view(&port, "V", text);
     CHECK(strcmp(row(0), "3") == 0, "view: SHIFT down \"%s\"", row(0));
 
+    /* ▲ ▼ only where there's more: ▼ alone on the first page, ▲ alone on the last. */
+    int keys7[] = {SOFT(5), END};
+    run(keys7);
+    ui_view(&port, "V", text);
+    CHECK(tab[3][0] == 0 && strcmp(tab[4], "\x0e") == 0, "view: first page tabs \"%s\" \"%s\"", tab[3], tab[4]);
+    int keys8[] = {PX_KEY_ARROW_DN | UI_SHIFTED, SOFT(5), END};
+    run(keys8);
+    ui_view(&port, "V", text);
+    CHECK(strcmp(tab[3], "^") == 0 && tab[4][0] == 0, "view: last page tabs \"%s\" \"%s\"", tab[3], tab[4]);
+    int keys9[] = {SOFT(3), SOFT(5), END}; /* F4 with no ▲ on it: nothing to move, a beep */
+    run(keys9);
+    ui_view(&port, "V", text);
+    CHECK(strcmp(row(0), "The quick brown fox jumps over") == 0 && beeps == 1, "view: blank F4, %d beeps", beeps);
+
     memset(drawn, 0, sizeof(drawn));
     int keys5[] = {DOWN, SOFT(3), SOFT(5), END}; /* one page: no arrows, nothing to move */
     run(keys5);

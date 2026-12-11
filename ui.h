@@ -29,8 +29,9 @@ typedef struct {
     void (*clock)(char *buf, int size);  /* the time in the title bar; NULL: none */
     void (*beep)(void);                  /* a key that does nothing here */
     /* F6's word wherever a screen fills it in (lists, forms, numbers, the
-     * calendar, the time, long text): NULL "EXIT" (apps); the settings
-     * menu's "BACK" (the user's choice). It does what the EXIT key does. */
+     * calendar, the time, long text): "BACK" for apps and the settings
+     * menu (EXIT only on an app's top screen, which names it); NULL "EXIT".
+     * It does what the EXIT key does. */
     const char *leave;
 } ui_port_t;
 

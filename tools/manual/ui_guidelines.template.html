@@ -62,9 +62,9 @@ img.shot { display: block; width: 100%; max-width: 500px; height: auto; image-re
 <h2 id="principles">1. The four rules</h2>
 <ol>
   <li><strong>Only standard elements.</strong> Every setting is set with one of the screens in <a href="#elements">section 3</a>: a radio list, a check box, a pull-down, a number, a time, a date, text, a list, a form, an icon page or a message. No screen invents its own way.</li>
-  <li><strong>Tabs have fixed places.</strong> F1 is what <kbd>ENTER</kbd> does, F4 and F5 are the arrows (&#9650; &#9660; in lists, &larr; &rarr; on icons), F6 is EXIT in apps and BACK on the settings screens (the same key, the same thing). The same thing is always under the same key.</li>
+  <li><strong>Tabs have fixed places.</strong> F1 is what <kbd>ENTER</kbd> does, F4 and F5 are the arrows (&#9650; &#9660; in lists, &larr; &rarr; on icons), F6 is BACK (the same as the <kbd>EXIT</kbd> key: back a step). An EXIT tab is only on an app's top screen, where it quits after asking. The same thing is always under the same key.</li>
   <li><strong>Only live tabs show.</strong> A tab that does nothing on this screen isn't drawn, and its place stays empty: the others don't move into it.</li>
-  <li><strong>EXIT never changes anything.</strong> It goes back, or leaves an editor as it was. The EXIT tab (BACK in the settings) and the <kbd>EXIT</kbd> key do the same.</li>
+  <li><strong>EXIT never changes anything.</strong> It goes back, or leaves an editor as it was. The BACK tab and the <kbd>EXIT</kbd> key do the same.</li>
 </ol>
 
 <h2 id="screen">2. The screen</h2>
@@ -96,7 +96,7 @@ img.shot { display: block; width: 100%; max-width: 500px; height: auto; image-re
 <tr><td>Going somewhere</td><td><strong>Icon page</strong> (a list in the List style). The arrows as a cursor cluster: &larr; &rarr; (and <kbd>4</kbd> <kbd>6</kbd>, the keypad's arrows) to the icon before and after, &#9650; &#9660; (and <kbd>8</kbd> <kbd>2</kbd>) a row up and down. With SHIFT: MOVE, FAV or UNFAV (only where it applies), BACK (to the plain tabs).</td><td>ENTER &larr; &#9650; &#9660; &rarr; EXIT (BACK on the pages and in the folders)</td><td>Home, Apps, Games, Settings, Plus42, USB Drive</td></tr>
 <tr><td>A question</td><td><strong>Message</strong> whose F1 names the answer.</td><td>DEL (LOAD, FORMT...) &middot; &middot; &middot; &middot; BACK</td><td>Delete State, Load State, Format Drive</td></tr>
 <tr><td>A yes-or-no question over a screen</td><td><strong>Dialog box</strong>, a classic alert: the screen dimmed (a checkerboard), a square box with a double border (1 px, a 1 px gap, 2 px), a stop, note or caution icon, the text, and two buttons at the bottom right drawn as the Hello screen's, named for what they do. The left is the default, ringed at first; the arrows move the ring and ENTER presses the ringed one. F1 is the left, F6, EXIT and &larr; the right.</td><td>none (its own buttons)</td><td>Settings &rarr; Reset (OK, CANCEL), apps (<code>ui_dialog()</code>)</td></tr>
-<tr><td>Long text to read</td><td><strong>Text viewer</strong>: wrapped lines, a page at a time, the page in the title bar.</td><td>&middot; &middot; &middot; &#9650; &#9660; EXIT (BACK in Help, Info)</td><td>Help, Info, apps (<code>ui_view()</code>)</td></tr>
+<tr><td>Long text to read</td><td><strong>Text viewer</strong>: wrapped lines, a page at a time, the page in the title bar.</td><td>&middot; &middot; &middot; &#9650; &#9660; BACK</td><td>Help, Info, apps (<code>ui_view()</code>)</td></tr>
 <tr><td>A result or information</td><td><strong>Message</strong>.</td><td>ENTER</td><td>"Saved X", errors</td></tr>
 </tbody>
 </table></div>
@@ -202,7 +202,7 @@ img.shot { display: block; width: 100%; max-width: 500px; height: auto; image-re
 <p>In code: <code>ui.c</code> places &#9650; &#9660; and EXIT in lists and forms; <code>settings_menu.c</code>'s <code>CONFIRM(verb)</code> makes a question's tabs, <code>run_list()</code> a list's, <code>choose()</code> a radio list's.</p>
 
 <h2 id="apps">10. Apps</h2>
-<p>An app that uses <code>ui_list()</code>, <code>ui_form()</code>, <code>ui_message()</code> and the editors gets the same places and keys; a screen of its own gets the same title bar and tabs from <code>ui_title()</code> and <code>ui_tabs()</code>. The icon pages are the settings menu's alone. Leaving an app asks first, with the dialog "Quit NAME?" (QUIT / STAY): the firmware asks it when EXIT ends the app; an app that takes EXIT as a key asks it itself where EXIT would leave it. The game's pause and game-over messages are dialogs too (GO ON / QUIT, AGAIN / QUIT). Its own words for F1&ndash;F3 are its own choice, but F4 F5 stay &#9650; &#9660; and F6 stays EXIT. The developer manual is <code>../PX-42F-App-Template/framework_manual.html</code>.</p>
+<p>An app that uses <code>ui_list()</code>, <code>ui_form()</code>, <code>ui_message()</code> and the editors gets the same places and keys; a screen of its own gets the same title bar and tabs from <code>ui_title()</code> and <code>ui_tabs()</code>. The icon pages are the settings menu's alone. Leaving an app asks first, with the dialog "Quit NAME?" (QUIT / CANCEL): the firmware asks it when EXIT ends the app; an app that takes EXIT as a key asks it itself where EXIT would leave it. The game's pause and game-over messages are dialogs too (GO ON / QUIT, AGAIN / QUIT). Its own words for F1&ndash;F3 are its own choice, but F4 F5 stay &#9650; &#9660; and F6 stays BACK, EXIT only on its top screen (it names it: <code>tabs[5] = "EXIT"</code>). The developer manual is <code>../PX-42F-App-Template/framework_manual.html</code>.</p>
 </main>
 </body>
 </html>

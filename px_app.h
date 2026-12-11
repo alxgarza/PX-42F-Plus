@@ -30,8 +30,8 @@ extern "C" {
  *  - The watchdog restarts the calculator if 100 ms pass without a call
  *    into this table: a game waits in key() or sleep() between frames.
  *  - ON (the EXIT key) ends the app, after asking: the firmware shows
- *    "Quit NAME?" (QUIT / STAY) over the app's screen; on QUIT key()
- *    returns PX_KEY_QUIT, on STAY nothing reaches the app (its screen
+ *    "Quit NAME?" (QUIT / CANCEL) over the app's screen; on QUIT key()
+ *    returns PX_KEY_QUIT, on CANCEL nothing reaches the app (its screen
  *    comes back, millis() stood still). The Sleep Timer, an empty battery
  *    and ON held 2 s give PX_KEY_QUIT without asking: then return. An
  *    app with its own way out can have ON as an ordinary key instead
@@ -227,10 +227,11 @@ typedef struct {
  * yours after). Everywhere: ENTER does the obvious thing, <- (and ON for an
  * app with on_key(1)) goes back, ▲ ▼ move (8 2 too), and so do a "^" or
  * "\x0e" tab. The tabs' places are fixed: the first names what ENTER
- * does, ▲ ▼ are on the fourth and fifth, EXIT on the sixth. A list or form
+ * does, ▲ ▼ are on the fourth and fifth, BACK on the sixth. A list or form
  * puts ▲ ▼ there by itself when it has more than one row and they're free,
- * and EXIT if the sixth is free; an "EXIT" tab anywhere does what <- does
- * (PX_UI_BACK). A "" tab is no tab: that key does nothing. Text entry has
+ * and BACK if the sixth is free; a "BACK" or "EXIT" tab anywhere does what
+ * <- does (PX_UI_BACK). EXIT is only for quitting: an app's top screen
+ * names it itself (tabs[5] = "EXIT") and asks "Quit NAME?" on PX_UI_BACK. A "" tab is no tab: that key does nothing. Text entry has
  * no tabs: the top row of keys types A-F there.
  * They return: */
 #define PX_UI_ENTER 6    /* ENTER, or done (an editor's ENTER tab); 0-5: that soft key's tab */
@@ -300,7 +301,7 @@ typedef struct px_ui_form {
     const char *title;
     px_ui_field_t *fields;
     int count;
-    const char *tabs[6];  /* e.g. SAVE: a tab ends the form (▲ ▼ EXIT come by themselves) */
+    const char *tabs[6];  /* e.g. SAVE: a tab ends the form (▲ ▼ BACK come by themselves) */
     /* After a field changed, before the form is drawn again: it may change
      * the fields (hide one, show what was chosen, open another screen).
      * NULL: none. Returning PX_UI_QUIT ends the form. */
@@ -520,7 +521,7 @@ typedef struct px_api {
     /* Long text to read: wrapped at its spaces (\n starts a line), 7 lines
      * of 30 characters at a time, the page (1/3) in the title bar. The
      * arrows and the ▲ ▼ tabs move a page (SHIFT first: to the start or
-     * the end), EXIT returns PX_UI_BACK. The text isn't copied. */
+     * the end), BACK returns PX_UI_BACK. The text isn't copied. */
     int (*ui_view)(const char *title, const char *text);
     /* An alert, as the classic black-and-white desktops drew one: the
      * screen dimmed, a box with a double border, an icon (PX_UI_ICON_*),
@@ -534,7 +535,7 @@ typedef struct px_api {
     int (*ui_dialog)(int icon, const char *text, const char *left, const char *right);
     /* ----- version 11 ----- ui_dialog() above has its icon and two buttons
      * from here on (a version 10 firmware's took the text only). */
-    /* ui_view() with `leave` for the tab that goes back (NULL: "EXIT"):
+    /* ui_view() with `leave` for the tab that goes back (NULL: "BACK"):
      * "BACK" for help that returns to the app's own screen. */
     int (*ui_view_leave)(const char *title, const char *text, const char *leave);
     /* ----- version 12: soft menus (px_ui_menu_t, above) ----- */
