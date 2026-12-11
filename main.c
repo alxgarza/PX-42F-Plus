@@ -137,6 +137,9 @@ static void print_help(void) {
            "  !STATUS                clock, core voltage, USB, battery, time, idle counts\n"
            "  !CAS                   start the CAS (Giac); a line typed there is evaluated\n"
            "  !BOOTLOG               the last unusual starts (/BOOTLOG.TXT)\n"
+           "  !BENCH                 time a 10000-loop program, with a profile (tools/bench.py)\n"
+           "  !IMPORT PATH           import a .raw program file from the drive\n"
+           "  !XEQ NAME              run a program; its time is printed when it stops\n"
            "  !PRINTER               printer state and byte counters\n"
            "  !PRINTTEST             send a test line to the printer port\n"
            "  !SCREENSHOT            the screen as a PNG, in base64 (tools/screenshot.py saves it)\n"
@@ -161,6 +164,18 @@ static void handle_serial_command(const char *cmd) {
     if (strcmp(cmd, "PRINTER") == 0) {
         printf("printer: Free42 flag 55 (PRON)=%d\n", (int) free42_printer_on());
         printer_report();
+        return;
+    }
+    if (strcmp(cmd, "BENCH") == 0) {
+        free42_bench();
+        return;
+    }
+    if (strncmp(cmd, "IMPORT ", 7) == 0) {
+        free42_console_import(cmd + 7);
+        return;
+    }
+    if (strncmp(cmd, "XEQ ", 4) == 0) {
+        free42_console_xeq(cmd + 4);
         return;
     }
     if (strcmp(cmd, "BOOTLOG") == 0) {

@@ -61,7 +61,31 @@ add_custom_command(
         COMMENT "Building Intel Decimal Floating-Point Library (libbid.a) for Cortex-M33"
         VERBATIM
 )
-add_custom_target(inteldecimal_lib DEPENDS ${LIBBID_PATH})
+
+# The decimal functions every program runs most, copied to RAM at boot: the
+# SDK's linker script puts .time_critical* in .data. From flash they missed
+# the 16 KB XIP cache constantly -- the hot code is ~50 KB -- and in RAM a
+# loop of 1 + DSE GTO ran 1.65x as fast (tools/bench.py: 9,800 -> 16,200 a
+# second), for 27 KB of Plus42's memory (the user's choice; add is 16.6 KB of
+# it). A copy of the library with those sections renamed; libbid.a itself
+# stays as built.
+set(LIBBID_RAM_FUNCTIONS
+        __bid128_add __bid128_sub __bid128_mul __bid128_from_int32 __bid128_to_int32_xint
+        __bid128_quiet_equal __bid128_quiet_greater __bid128_quiet_less __bid128_quiet_less_equal
+        __bid128_round_integral_negative)
+set(LIBBID_RAM_PATH ${CMAKE_BINARY_DIR}/libbid_ram.a)
+set(LIBBID_RENAMES)
+foreach(fn ${LIBBID_RAM_FUNCTIONS})
+    list(APPEND LIBBID_RENAMES --rename-section .text.${fn}=.time_critical.${fn})
+endforeach()
+add_custom_command(
+        OUTPUT ${LIBBID_RAM_PATH}
+        COMMAND ${CMAKE_OBJCOPY} ${LIBBID_RENAMES} ${LIBBID_PATH} ${LIBBID_RAM_PATH}
+        DEPENDS ${LIBBID_PATH}
+        COMMENT "libbid_ram.a: the hot decimal functions in RAM"
+        VERBATIM
+)
+add_custom_target(inteldecimal_lib DEPENDS ${LIBBID_PATH} ${LIBBID_RAM_PATH})
 
 # Add executable. Default name is the project name, version 0.1
 
@@ -122,6 +146,7 @@ add_executable(PX-42F-Plus
         px_draw.c
         px_layer.c
         bootlog.c
+        profile.c
         appdec.c
         appfile.c
         soundname.c
@@ -186,6 +211,13 @@ target_compile_definitions(PX-42F-Plus PRIVATE
         # compile definition (not just a CMake variable) because crt0.S is
         # an INTERFACE source compiled as part of this target itself.
         PICO_STACK_SIZE=0x1000
+        # The board's flash setup (boot2_w25q080: clk_sys / PICO_FLASH_SPI_CLKDIV,
+        # quad continuous read), run by crt0 and left in boot RAM, where the
+        # SDK's flash writes call it again afterwards. Without it the RP2350
+        # keeps the boot ROM's cautious mode -- clk_sys / 3, the whole read
+        # command on every cache miss -- and a running program waited on
+        # flash much of the time (tools/bench.py: ~1M cache misses a second).
+        PICO_EMBED_XIP_SETUP=1
         # PX-42 port hooks in src/core (my_fopen etc. -> statefs.c)
         PX42
         # Plus42 handles running out of memory itself -- malloc() returning
@@ -246,7 +278,7 @@ target_link_libraries(PX-42F-Plus
         pico_flash
         tinyusb_device
         tinyusb_host
-        ${LIBBID_PATH}
+        ${LIBBID_RAM_PATH}
         )
 
 pico_add_extra_outputs(PX-42F-Plus)

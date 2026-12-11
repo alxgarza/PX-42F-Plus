@@ -449,6 +449,14 @@ can be cherry-picked between them.
 - Plus42 calls happen on core 1 only. `shell_blitter()` only writes the framebuffer;
   `free42_app.cc` sends it to the panel at the end of each key/timeout (`refresh()`), and
   every 250 ms while a program runs.
+- Speed is mostly flash: Plus42's hot code (~50 KB) is 3x the 16 KB XIP cache. `PICO_EMBED_XIP_SETUP=1`
+  (CMakeLists) runs the board's boot2 (75 MHz, quad continuous read) and leaves it in boot RAM for the SDK's
+  flash writes to re-run; without it the RP2350 keeps the ROM's clk/3, command-every-read mode (-30%). Ten
+  hot `__bid128_*` functions run from RAM (`LIBBID_RAM_FUNCTIONS`: `libbid_ram.a`, sections renamed
+  `.time_critical.*`; 27 KB of Plus42's memory, the user's choice); `ld/default_rodata_excludes.incl` must
+  match `libbid*.a` or the library's 33 KB of tables land in RAM too. `-O2` for libbid gained nothing;
+  ordering hot functions together in flash 4% (not kept). `shell_milliseconds()` must count: at 0 the
+  goose redrew at every LBL. 1 + DSE GTO: 5,758 -> 16,200 loops/s (Dec 2026).
 
 ## Debugging
 
@@ -461,6 +469,11 @@ can be cherry-picked between them.
 - `/screenshot` (`tools/screenshot.py`) fetches the screen as a PNG over the console
   (`!SCREENSHOT`): look at what the firmware drew instead of asking for a photo. Calculator
   screen only — the settings menu doesn't read the console.
+- `tools/bench.py` sends `!BENCH`: a 10,000-loop program (`PXBENCH`, imported once per boot, left in
+  memory) timed from XEQ to its end, core 1 sampled 3000/s by `profile.c` (SysTick; samples in the 32 KB
+  below `RETAINED_RAMSTATE`), the XIP cache's hit counters and the flash timing; the script names the
+  functions from the ELF (`--callers N`: LR, unreliable once a function has used it). Measure before and
+  after a speed change: moving code shifts cache conflicts by ±20%.
 
 ## Power baseline (measured on the board, battery)
 

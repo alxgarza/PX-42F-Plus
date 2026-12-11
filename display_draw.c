@@ -23,10 +23,23 @@ void display_set_pixel(uint8_t x, uint8_t y, bool on) {
         display_fb[y][x >> 3] &= (uint8_t) ~mask;
 }
 
+/* Whole bytes where the rectangle covers them: the calculator's screen is
+ * cleared with this at every refresh, 27,500 pixels one by one before. */
 void display_fill_rect(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1, bool on) {
-    for (int y = y0; y <= (int) y1; y++)
-        for (int x = x0; x <= (int) x1; x++)
-            display_set_pixel((uint8_t) x, (uint8_t) y, on);
+    int last_x = x1 < DISPLAY_WIDTH ? x1 : DISPLAY_WIDTH - 1;
+    int last_y = y1 < DISPLAY_HEIGHT ? y1 : DISPLAY_HEIGHT - 1;
+    for (int y = y0; y <= last_y; y++) {
+        int x = x0;
+        while (x <= last_x) {
+            if ((x & 7) == 0 && x + 7 <= last_x) {
+                display_fb[y][x >> 3] = on ? 0xFF : 0x00;
+                x += 8;
+            } else {
+                display_set_pixel((uint8_t) x, (uint8_t) y, on);
+                x++;
+            }
+        }
+    }
 }
 
 /* Bounds-checked read, used only by the flush-time tile conversion (rows/

@@ -198,15 +198,16 @@ typedef union {
     };
 } disp_tile_t;
 
+/* A tile's two columns start at an even x, so both are in one framebuffer
+ * byte, next to each other, left one higher -- as the tile byte wants
+ * them: two bits a row, not a display_get_pixel() call a pixel (that was
+ * most of a flush's time). Rows past the panel's bottom read as off. */
 static uint8_t pack_tile_byte(int col0, int row0) {
+    _Static_assert(DISPLAY_WIDTH % 2 == 0, "a tile's right column is on the panel");
+    int shift = 6 - (col0 & 7);
     uint8_t v = 0;
-    for (int p = 0; p < 4; p++) {
-        int row = row0 + p;
-        if (display_get_pixel(col0, row))
-            v |= (uint8_t) (1 << (7 - 2 * p));
-        if (display_get_pixel(col0 + 1, row))
-            v |= (uint8_t) (1 << (6 - 2 * p));
-    }
+    for (int p = 0; p < 4 && row0 + p < DISPLAY_HEIGHT; p++)
+        v |= (uint8_t) (((display_fb[row0 + p][col0 >> 3] >> shift) & 3) << (6 - 2 * p));
     return v;
 }
 

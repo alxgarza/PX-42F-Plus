@@ -40,6 +40,7 @@
 #include "hardware/powman.h"
 #include "pico/time.h"
 #include "debug_checkpoint.h"
+#include "profile.h"
 
 /* Key codes, from the standard Free42 keymap (see keymap.txt in the
  * upstream repo): digits 0-9, the four arithmetic operators, and ENTER.
@@ -114,8 +115,10 @@ static void pump_running(bool keep_running) {
     run_pending = keep_running;
 }
 
+/* Asked after every program line: the timer's low word is one register read,
+ * time_us_64() a loop of three (3% of a tight loop's time, tools/bench.py). */
 bool free42_slice_expired(void) {
-    return time_us_64() - slice_start_us >= SLICE_US;
+    return time_us_32() - (uint32_t) slice_start_us >= SLICE_US;
 }
 
 /* Printing: on from the first line, off in free42_service() when the last has
@@ -1778,6 +1781,100 @@ static void sw_tick() {
     }
 }
 
+/* !BENCH (main.c): times a loop program as TST does (demos/TST.raw), from
+ * the console, and profiles core 1 meanwhile (profile.c) -- the time from
+ * XEQ to the end, and how much of it was in the core's slices rather than
+ * the main loop around them. tools/bench.py sends it and names the hot
+ * functions. The program: LBL "PXBENCH" 10000 STO 00 0 LBL 01 1 + DSE 00
+ * GTO 01 END, imported once per boot. */
+#define BENCH_LOOPS 10000
+static const unsigned char bench_raw[] = {
+    0xc0, 0x00, 0xf8, 0x00, 'P', 'X', 'B', 'E', 'N', 'C', 'H', 0x11, 0x10, 0x10, 0x10, 0x10, 0x00,
+    0x30, 0x10, 0x00, 0x02, 0x11, 0x00, 0x40, 0x97, 0x00, 0xb2, 0x00, 0xc0, 0x00, 0x0d};
+static bool bench_running = false;
+static uint64_t bench_start_us, bench_core_us, bench_end_us;
+static uint32_t bench_slices;
+
+void free42_bench(void) {
+    static bool imported = false;
+    if (program_running() || bench_running) {
+        printf("BENCH: a program is running\nBENCH END\n");
+        return;
+    }
+    if (!imported) {
+        FILE *f = statefs_fopen("/BENCH.RAW", "wb");
+        bool ok = f != NULL && fwrite(bench_raw, 1, sizeof(bench_raw), f) == sizeof(bench_raw);
+        if (f != NULL)
+            ok = fclose(f) == 0 && ok;
+        imported = ok && free42_import_programs("/BENCH.RAW") > 0;
+        statefs_remove("/BENCH.RAW");
+        if (!imported) {
+            printf("BENCH: can't load the program\nBENCH END\n");
+            return;
+        }
+    }
+    printf("BENCH START\n");
+    bench_slices = 0;
+    bench_core_us = 0;
+    bench_running = true;
+    profile_start(3000);
+    bench_start_us = time_us_64();
+    bool enqueued;
+    int repeat;
+    pump_running(core_keydown_command("PXBENCH", 1, &enqueued, &repeat));
+    pump_running(core_keyup());
+}
+
+/* !IMPORT and !XEQ (main.c): a program from the drive, run from the console --
+ * for testing one without the keys (ALPHA can't be typed there). The run's
+ * time is printed when it stops: at its end, or at a STOP, PROMPT or error. */
+static bool xeq_running = false;
+static uint64_t xeq_start_us;
+
+void free42_console_import(const char *path) {
+    if (program_running()) {
+        printf("IMPORT: a program is running\n");
+        return;
+    }
+    int added = free42_import_programs(path);
+    printf(added < 0 ? "IMPORT %s: can't read it\n" : "IMPORT %s: %d program(s)\n", path, added);
+    refresh();
+}
+
+void free42_console_xeq(const char *name) {
+    if (program_running()) {
+        printf("XEQ: a program is running\n");
+        return;
+    }
+    printf("XEQ %s\n", name);
+    xeq_running = true;
+    xeq_start_us = time_us_64();
+    bool enqueued;
+    int repeat;
+    pump_running(core_keydown_command(name, 1, &enqueued, &repeat));
+    pump_running(core_keyup());
+    refresh();
+}
+
+static void bench_slice(uint64_t now) {
+    bench_slices++;
+    bench_core_us += now - slice_start_us;
+    if (!run_pending)
+        bench_end_us = now;
+}
+
+static void bench_finish(void) {
+    uint32_t samples = profile_stop();
+    bench_running = false;
+    uint64_t us = bench_end_us - bench_start_us;
+    printf("BENCH %llu us, %llu loops/s, %lu slices, %llu us in the core (%llu%%), %lu samples\n",
+           (unsigned long long) us, (unsigned long long) (BENCH_LOOPS * 1000000ull / (us ? us : 1)),
+           (unsigned long) bench_slices, (unsigned long long) bench_core_us,
+           (unsigned long long) (bench_core_us * 100 / (us ? us : 1)), (unsigned long) samples);
+    profile_print();
+    printf("BENCH END\n");
+}
+
 bool free42_service(void) {
     static uint64_t last_draw_us;
 
@@ -1815,6 +1912,11 @@ bool free42_service(void) {
         refresh();
     }
 
+    /* !XEQ's program has stopped: not a PSE, which carries on (timeout3). */
+    if (xeq_running && !run_pending && !timeout3_armed) {
+        xeq_running = false;
+        printf("XEQ stopped after %llu ms\n", (unsigned long long) ((time_us_64() - xeq_start_us) / 1000));
+    }
     if (!run_pending)
         return false;
 
@@ -1831,10 +1933,14 @@ bool free42_service(void) {
     run_pending = core_keydown(0, &enqueued, &repeat);
 
     uint64_t now = time_us_64();
+    if (bench_running)
+        bench_slice(now);
     if (!run_pending || (screen_dirty && now - last_draw_us >= RUN_REDRAW_US)) {
         last_draw_us = now;
         refresh(); /* progress while running, and the result at the end */
     }
+    if (bench_running && !run_pending)
+        bench_finish();
     return run_pending;
 }
 

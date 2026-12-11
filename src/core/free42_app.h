@@ -82,6 +82,12 @@ void free42_redisplay(void);
  * the auto power-off from firing. */
 bool free42_service(void);
 
+/* !BENCH: a timed loop program with a profile, printed on the console. */
+void free42_bench(void);
+/* !IMPORT PATH, !XEQ NAME: a program from the drive, run, its time printed. */
+void free42_console_import(const char *path);
+void free42_console_xeq(const char *name);
+
 /* When free42_service() next has something to do though no program is
  * running -- the end of a PSE. False if nothing is pending. */
 bool free42_next_timeout(absolute_time_t *at);

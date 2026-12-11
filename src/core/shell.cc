@@ -120,8 +120,12 @@ int8 shell_random_seed() {
     return (int8) (powman_timer_get_ms() * 1000 + time_us_64() % 1000);
 }
 
+/* The core paces things by it: the goose (at most 10 moves a second) and the
+ * solver's progress (every 250 ms). It returned 0, which made the goose fly
+ * at every LBL a program passed -- two draw_char()s each: 1/6 of a tight
+ * loop's time (tools/bench.py) -- and the solver never showed progress. */
 uint4 shell_milliseconds() {
-    return 0;
+    return (uint4) (time_us_64() / 1000);
 }
 
 const char *shell_number_format() {

@@ -4,6 +4,8 @@
    writes them (its only variables, the rounding mode and the flags, are
    .bss). Placed here, in .rodata, they stay in flash and the heap gets
    the 33 KB. .rodata comes before .data in the script, so these rules
-   take the sections first. */
+   take the sections first. The library links as libbid_ram.a (CMakeLists.txt:
+   its hot functions moved to RAM), hence libbid*.a: with libbid.a: alone
+   the tables went back to RAM, 33 KB of Plus42's memory. */
 *(EXCLUDE_FILE(*libgcc.a: *libc.a: *lib*_a-mem*.o *libm.a:) .rodata*)
-*libbid.a:*(.data .data.*)
+*libbid*.a:*(.data .data.*)
