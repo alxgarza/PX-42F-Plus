@@ -25,6 +25,13 @@
 /* After the printer wasn't found or went away, prints are dropped this
  * long, not each waiting CONNECT_MS for it. */
 #define UNAVAILABLE_MS 10000
+/* A transfer the printer hasn't taken in this long: given up, as if it went
+ * away. A printer that stops taking data (out of paper, its buffer full)
+ * answers NAK forever, so the transfer never ends; the ring filled up, and
+ * core 1 waited in escpos_put() for room with no way out but RESET, which
+ * clears the memory. 10 s: the printer may NAK while it prints what it holds
+ * (a turned screen is ~9 cm of paper). */
+#define STALL_MS 10000
 
 typedef enum {
     ROLE_DEVICE,     /* the computer's: console, drive (pico_stdio_usb) */
@@ -40,6 +47,7 @@ static uint8_t printer_addr, out_ep;
 static volatile bool gone, xfer_busy, xfer_failed;
 static uint32_t xfer_from_ring; /* of the bytes in flight, those to take from the ring after */
 static uint64_t since_us;       /* ROLE_CONNECTING: when it began; ROLE_READY: the last line */
+static uint64_t sent_us;        /* when the transfer in flight began */
 static bool fed = true;         /* nothing printed since the last feed */
 static bool greeted;            /* ESCPOS_INIT sent since connecting */
 static repeating_timer_t tick;
@@ -159,6 +167,7 @@ static void send(const uint8_t *data, uint32_t n, bool from_ring) {
     xfer_from_ring = from_ring ? n : 0;
     tuh_xfer_t x = {.daddr = printer_addr, .ep_addr = out_ep, .buflen = n, .buffer = tx, .complete_cb = sent};
     xfer_busy = true;
+    sent_us = time_us_64();
     if (!tuh_edpt_xfer(&x)) {
         xfer_busy = false;
         xfer_failed = true;
@@ -251,8 +260,11 @@ void usbprint_poll(void) {
             give_up();
         return;
     }
-    if (xfer_busy)
+    if (xfer_busy) {
+        if (now - sent_us > STALL_MS * 1000ull)
+            give_up();
         return;
+    }
     if (!greeted) {
         send((const uint8_t *) ESCPOS_INIT, ESCPOS_INIT_LEN, false);
         greeted = true;

@@ -55,10 +55,13 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
     }
 }
 
-/* File timestamps, from the calculator clock. */
+/* File timestamps, from the calculator clock. FAT counts 7 bits of years
+ * from 1980: a clock set outside 1980-2107 (the V1 board takes any year
+ * from 1970) gets the nearest one, not a year that wrapped (1975 was 2103). */
 DWORD get_fattime(void) {
     rtc_datetime_t t;
     rtc_get_datetime(&t);
-    return ((DWORD) (t.year - 1980) << 25) | ((DWORD) t.month << 21) | ((DWORD) t.day << 16)
+    int year = t.year < 1980 ? 1980 : t.year > 2107 ? 2107 : t.year;
+    return ((DWORD) (year - 1980) << 25) | ((DWORD) t.month << 21) | ((DWORD) t.day << 16)
            | ((DWORD) t.hour << 11) | ((DWORD) t.min << 5) | ((DWORD) t.sec >> 1);
 }

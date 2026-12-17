@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "fnv1a.h"
+
 /* Version 6: before the on sound. */
 typedef struct {
     uint16_t sleep_minutes;
@@ -29,11 +31,7 @@ typedef struct {
 
 /* FNV-1a over everything before the checksum field. */
 static uint32_t checksum_bytes(const void *record, size_t checksum_offset) {
-    const uint8_t *p = (const uint8_t *) record;
-    uint32_t sum = 0x811C9DC5u;
-    for (size_t i = 0; i < checksum_offset; i++)
-        sum = (sum ^ p[i]) * 16777619u;
-    return sum;
+    return fnv1a(FNV1A_START, record, checksum_offset);
 }
 
 static uint32_t checksum(const settings_record_t *r) {
@@ -103,6 +101,35 @@ bool settings_record_load(const settings_record_t *r, px_settings_t *out) {
     out->cal_span_h = o->cal_span_h;
     out->cal_ref_ms = o->cal_ref_ms;
     return true;
+}
+
+/* The count, and its complement next to it: an unwritten page (all 0xFF)
+ * reads as 0. */
+#define SEQ_AT     (SETTINGS_PAGE_SIZE - 4)
+#define SEQ_INV_AT (SETTINGS_PAGE_SIZE - 8)
+
+_Static_assert(sizeof(settings_record_t) <= SEQ_INV_AT, "settings record and its count must fit one flash page");
+
+uint32_t settings_record_sequence(const uint8_t *page) {
+    uint32_t seq, inv;
+    memcpy(&seq, page + SEQ_AT, sizeof(seq));
+    memcpy(&inv, page + SEQ_INV_AT, sizeof(inv));
+    return inv == ~seq ? seq : 0;
+}
+
+void settings_record_stamp(uint8_t *page, uint32_t sequence) {
+    uint32_t inv = ~sequence;
+    memcpy(page + SEQ_AT, &sequence, sizeof(sequence));
+    memcpy(page + SEQ_INV_AT, &inv, sizeof(inv));
+}
+
+int settings_record_pick(const uint8_t *const page[2], px_settings_t *out) {
+    int newer = settings_record_sequence(page[1]) > settings_record_sequence(page[0]) ? 1 : 0;
+    if (settings_record_load((const settings_record_t *) page[newer], out))
+        return newer;
+    if (settings_record_load((const settings_record_t *) page[1 - newer], out))
+        return 1 - newer;
+    return newer;
 }
 
 void settings_record_make(settings_record_t *r, const px_settings_t *s) {

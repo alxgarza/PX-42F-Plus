@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "hardware/watchdog.h"
+#include "fnv1a.h"
 #include "hardware/regs/addressmap.h"
 #include "retained.h"
 
@@ -27,10 +28,7 @@ static uint32_t pos;       /* current read/write position */
 static bool overflowed;    /* a write didn't fit: the state is incomplete */
 
 static uint32_t checksum(const uint8_t *p, uint32_t n) {
-    uint32_t sum = 0x811C9DC5u; /* FNV-1a */
-    for (uint32_t i = 0; i < n; i++)
-        sum = (sum ^ p[i]) * 16777619u;
-    return sum;
+    return fnv1a(FNV1A_START, p, n);
 }
 
 bool ramstate_path(const char *path) {

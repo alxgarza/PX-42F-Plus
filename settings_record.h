@@ -33,6 +33,24 @@ void settings_record_make(settings_record_t *r, const px_settings_t *s);
  * today's layout or one of the older ones. */
 bool settings_record_load(const settings_record_t *r, px_settings_t *out);
 
+/* The record is kept in two flash sectors, written in turn (settings.c), each
+ * holding it at the start of its first page, with a count at the page's end
+ * that says which is newer. */
+#define SETTINGS_PAGE_SIZE 256 /* a flash page: written whole */
+
+/* A page's count: 0 if unwritten (an erased sector, or older firmware's
+ * record, which had none). */
+uint32_t settings_record_sequence(const uint8_t *page);
+
+/* Puts the count at the page's end, after settings_record_make() at its start. */
+void settings_record_stamp(uint8_t *page, uint32_t sequence);
+
+/* Reads the newer page's record into out (which holds the defaults), else
+ * the other's -- a power cut in the middle of a save leaves the newer one
+ * cut short; neither good: out untouched. Returns the page the next save
+ * counts on from: the one read, or else the newer. */
+int settings_record_pick(const uint8_t *const page[2], px_settings_t *out);
+
 #ifdef __cplusplus
 }
 #endif

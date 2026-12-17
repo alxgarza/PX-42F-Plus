@@ -9,6 +9,7 @@
 #include "hardware/watchdog.h"
 #include "settings.h"
 #include "dutyshape.h"
+#include "fnv1a.h"
 #include "midiplay.h"
 #include "speaker.h"
 #include "statefs.h"
@@ -462,13 +463,6 @@ int sounds_key_list(char names[][SOUND_NAME_MAX + 1], int max) {
 static uint32_t recorded[MAX_RECORDS];
 static bool has_record[MAX_RECORDS];
 
-static uint32_t fnv1a(uint32_t h, const uint8_t *p, size_t n) {
-    while (n--)
-        h = (h ^ *p++) * 16777619u;
-    return h;
-}
-#define FNV_START 0x811C9DC5u
-
 static int builtin_index(const char *path) {
     for (unsigned i = 0; i < builtin_sound_count && i < MAX_RECORDS; i++)
         if (strcasecmp(builtin_sounds[i].path, path) == 0)
@@ -514,7 +508,7 @@ static bool file_checksum(const char *path, uint32_t *h) {
         return false;
     static uint8_t buf[512];
     size_t n;
-    *h = FNV_START;
+    *h = FNV1A_START;
     while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
         *h = fnv1a(*h, buf, n);
         watchdog_update();
@@ -532,7 +526,11 @@ static bool write_builtin(unsigned i, char *full) {
     if (f == NULL)
         return false;
     bool ok = fwrite(builtin_sounds[i].wav, 1, builtin_sounds[i].size, f) == builtin_sounds[i].size;
-    fclose(f);
+    ok = fclose(f) == 0 && ok;
+    /* A cut file (a full drive) matches neither the built-in nor the
+     * record: the next boot would take it for the user's own, for good. */
+    if (!ok)
+        statefs_remove(full);
     return ok;
 }
 
@@ -549,7 +547,7 @@ static void write_missing(void) {
         char full[64];
         snprintf(full, sizeof(full), "%s/%s", SOUNDS_DIR, builtin_sounds[i].path);
         watchdog_update();
-        uint32_t h = fnv1a(FNV_START, builtin_sounds[i].wav, builtin_sounds[i].size);
+        uint32_t h = fnv1a(FNV1A_START, builtin_sounds[i].wav, builtin_sounds[i].size);
         if (has_record[i] && recorded[i] == h && statefs_file_exists(full))
             continue; /* the usual case: nothing new */
         uint32_t on_drive;

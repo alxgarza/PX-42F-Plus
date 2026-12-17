@@ -26,6 +26,10 @@ void safefile_recover(const char *path);
 /* The file and its .NEW. False if the drive couldn't be written. */
 bool safefile_remove(const char *path);
 
+/* The name its new copy is written under (path + ".NEW") into out; false if
+ * it doesn't fit. */
+bool safefile_new_path(char *out, size_t size, const char *path);
+
 /* Its bytes, 0 if it can't be read. */
 size_t safefile_read(const char *path, bool new_copy, void *data, size_t size);
 

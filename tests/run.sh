@@ -18,6 +18,11 @@ cc -std=c11 -Wall -Wextra -g -O1 -fsanitize=address,undefined -fno-sanitize-reco
 cc -std=c11 -Wall -Wextra -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined \
    -I. tests/test_safefile.c safefile.c -o "$TMP/test_safefile"
 "$TMP/test_safefile" "$TMP"
+# The drive's write-back cache, the flash a RAM array: both cores' writes, and
+# writes landing during a flush.
+cc -std=c11 -Wall -Wextra -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+   -Itests/flashdisk_stub -I. tests/test_flashdisk.c flashdisk.c -o "$TMP/test_flashdisk"
+"$TMP/test_flashdisk"
 # The ALPHA keyboard's rules (keyboard.h needs the Pico SDK's types: menu_shots' stand-ins).
 cc -std=c11 -Wall -Wextra -g -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined \
    -Wno-comment -I. -Itools/menu_shots/stub tests/test_alphakeys.c alphakeys.c -o "$TMP/test_alphakeys"

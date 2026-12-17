@@ -1169,7 +1169,8 @@ static void remove_crash_files(void) {
 static bool memory_to_drive(void) {
     if (!statefs_ready())
         return false;
-    static const char fresh[] = OFF_STATE_FILE ".NEW";
+    char fresh[48];
+    safefile_new_path(fresh, sizeof(fresh), OFF_STATE_FILE);
     if (statefs_file_exists(fresh))
         statefs_remove(fresh);
     core_save_state(fresh);

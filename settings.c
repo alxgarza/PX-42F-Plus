@@ -24,14 +24,9 @@ static const uint32_t sector_offset[SETTINGS_SECTORS] = {
     4u * 1024u * 1024u - 2 * FLASH_SECTOR_SIZE,
 };
 
-/* Which record is newer: a count at the end of the record's page, and its
- * complement next to it -- unwritten (both 0xFF..., older firmware's
- * record, or an erased sector) counts as 0. */
-#define SEQ_AT     (FLASH_PAGE_SIZE - 4)
-#define SEQ_INV_AT (FLASH_PAGE_SIZE - 8)
-
-
-_Static_assert(sizeof(settings_record_t) <= SEQ_INV_AT, "settings record and its count must fit one flash page");
+/* Which record is newer, and the choice between them: settings_record.c
+ * (tests/test_settings.c). */
+_Static_assert(SETTINGS_PAGE_SIZE == FLASH_PAGE_SIZE, "the record's page is a flash page");
 
 px_settings_t px_settings;
 
@@ -60,13 +55,6 @@ static const uint8_t *sector_page(int i) {
     return (const uint8_t *) (XIP_BASE + sector_offset[i]);
 }
 
-static uint32_t sequence(int i) {
-    uint32_t seq, inv;
-    memcpy(&seq, sector_page(i) + SEQ_AT, sizeof(seq));
-    memcpy(&inv, sector_page(i) + SEQ_INV_AT, sizeof(inv));
-    return inv == ~seq ? seq : 0;
-}
-
 /* The sector the settings were last loaded from or saved to. */
 static int current = 0;
 
@@ -76,16 +64,9 @@ static const settings_record_t *stored_record(void) {
 
 /* The newest record that reads, else the other one, else the defaults. */
 void settings_load(void) {
-    int newer = sequence(1) > sequence(0) ? 1 : 0;
+    const uint8_t *const pages[SETTINGS_SECTORS] = {sector_page(0), sector_page(1)};
     px_settings = defaults;
-    current = newer;
-    if (!settings_record_load(stored_record(), &px_settings)) {
-        current = 1 - newer;
-        if (!settings_record_load(stored_record(), &px_settings)) {
-            px_settings = defaults;
-            current = newer;
-        }
-    }
+    current = settings_record_pick(pages, &px_settings);
     px_settings.splash_image[SPLASH_NAME_MAX] = 0;
     px_settings.key_sound[KEY_SOUND_NAME_MAX] = 0;
     px_settings.small_font[FONT_SETTING_MAX] = 0;
@@ -123,7 +104,7 @@ static void write_record(void *param) {
 
 void settings_save(void) {
     /* Programming works in whole 256-byte pages; the rest stays erased. */
-    static uint8_t page[FLASH_PAGE_SIZE];
+    static uint8_t page[FLASH_PAGE_SIZE] __attribute__((aligned(8))); /* read as the record: a uint64_t in it */
     memset(page, 0xFF, sizeof(page));
     settings_record_t *r = (settings_record_t *) page;
     settings_record_make(r, &px_settings);
@@ -132,10 +113,7 @@ void settings_save(void) {
     if (memcmp(r, stored_record(), sizeof(*r)) == 0)
         return; /* unchanged -- don't wear the flash */
 
-    uint32_t seq = sequence(current) + 1;
-    uint32_t inv = ~seq;
-    memcpy(page + SEQ_AT, &seq, sizeof(seq));
-    memcpy(page + SEQ_INV_AT, &inv, sizeof(inv));
+    settings_record_stamp(page, settings_record_sequence(sector_page(current)) + 1);
     int target = 1 - current;
     write_offset = sector_offset[target];
     debug_checkpoint(CKPT_FLASH_WRITE, write_offset);

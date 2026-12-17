@@ -1,10 +1,10 @@
 # PX-42F
 
 Firmware for the **PX-42F**, a handheld RPN calculator built around the
-Raspberry Pi RP2350. It runs [Free42](https://thomasokken.com/free42/), Thomas
-Okken's re-creation of the HP-42S, and adds what a standalone calculator needs:
-a reflective display, battery power with a real OFF, a clock, sound, and a USB
-drive for states, images, sounds and fonts.
+Raspberry Pi RP2350. It runs [Plus42](https://thomasokken.com/plus42/), Thomas
+Okken's enhanced HP-42S (built on his Free42), and adds what a standalone
+calculator needs: a reflective display, battery power with a real OFF, a clock,
+sound, and a USB drive for states, images, sounds and fonts.
 
 ## Hardware
 
@@ -75,7 +75,7 @@ In **USB Drive** mode the calculator appears on a computer as a drive named
 
 | Folder | Holds |
 |---|---|
-| `STATE/` | Calculator states (`.f42`), the same format as Free42 on a computer |
+| `STATE/` | Calculator states (`.p42`), the same format as Plus42 on a computer (Free42's `.f42` states don't load) |
 | `SPLASH/` | Splash images: any PNG, best at 250 × 122 pixels |
 | `SOUNDS/` | WAV files: `KEY/` key clicks (up to 250 ms), `TONES/TONE0`–`9` for TONE and BEEP, `BOOT`, `ON`, `OFF`, `ERROR` |
 | `FONTS/` | Font sheets: `LARGE/` (175 × 135 PNG), `SMALL/` (128 × 96 PNG), `MINI/` (96 × 64 PNG); `BUILTIN/` has the built-in fonts' sheets, read-only |
@@ -124,7 +124,7 @@ takes typed keystrokes and these commands (in capitals, then Enter):
 | `!BOOTLOG` | The last starts and app runs: what restarted the calculator and where its memory came from (also `BOOTLOG.TXT` on the drive) |
 | `!PRINTER`, `!PRINTTEST` | Printer port state and a test line |
 
-The second port is the printer: Free42's PRINT output arrives there as text.
+The second port is the printer: Plus42's PRINT output arrives there as text.
 
 ## Building
 
@@ -142,9 +142,11 @@ If `ninja` isn't on your PATH, use the one the extension installed: add
 `-DCMAKE_MAKE_PROGRAM=$HOME/.pico-sdk/ninja/v1.13.2/ninja` to the `cmake`
 line and run that `ninja`. The firmware is `build/PX-42F-Plus.uf2`.
 
-[`tests/run.sh`](tests/run.sh) builds and runs the tests for the file parsers
-(PNG, WAV, font sheets, app headers, and the PNG writer) on the computer, with
-AddressSanitizer.
+[`tests/run.sh`](tests/run.sh) builds and runs the host tests on the computer,
+with AddressSanitizer: the file parsers (PNG, WAV, MIDI, font sheets, app
+headers, the PNG writer), saving files safely, the drive's write cache, the
+settings record, the ALPHA keyboard, the standard screens, the printers' bytes,
+the Time Module, drawing, and the Catalog's PX42 page on the real core.
 
 ## Flashing
 
@@ -165,11 +167,11 @@ turned off first.
 
 | Path | Contents |
 |---|---|
-| `src/core/` | The Free42 core, with this port's display and key handling (`free42_app.cc`) |
+| `src/core/` | The Plus42 core, with this port's display and key handling (`free42_app.cc`) |
 | top level | The board: display, keyboard, power, clock, sound, USB, storage, settings menu |
 | `fonts/`, `images/` | Built-in fonts and splash image, and the scripts that convert them |
 | `tools/` | Flashing, console, screenshot and sound-generation scripts |
-| `tests/` | Host tests for the file parsers |
+| `tests/` | Host tests (`tests/run.sh`) |
 | `third_party/` | Intel Decimal Floating-Point Math Library, FatFs |
 
 [`CLAUDE.md`](CLAUDE.md) has the detailed engineering notes: architecture,
@@ -177,9 +179,9 @@ power management, and the hardware lessons learned along the way.
 
 ## Credits and licenses
 
-- **Free42** © Thomas Okken, GNU General Public License version 2. This
-  firmware includes and modifies it, so it is distributed under the same
-  license.
+- **Plus42** (and the **Free42** it is built on) © Thomas Okken, GNU General
+  Public License version 2. This firmware includes and modifies it, so it is
+  distributed under the same license.
 - **Intel Decimal Floating-Point Math Library** © Intel Corporation, BSD-style
   license ([`third_party/IntelRDFPMathLib20U1/eula.txt`](third_party/IntelRDFPMathLib20U1/eula.txt)).
 - **FatFs** © ChaN, BSD-style license ([`third_party/fatfs/`](third_party/fatfs/)).

@@ -489,9 +489,9 @@ static int api_play_async(const char *path) {
 static int api_open(const char *path, const char *mode) {
     char full[PX_PATH_MAX + 70], fresh[PX_PATH_MAX + 74];
     bool write = strcmp(mode, "w") == 0;
-    if ((!write && strcmp(mode, "r") != 0) || !full_path(path, full, sizeof(full)))
+    if ((!write && strcmp(mode, "r") != 0) || !full_path(path, full, sizeof(full))
+        || !safefile_new_path(fresh, sizeof(fresh), full))
         return -1;
-    snprintf(fresh, sizeof(fresh), "%s.NEW", full);
     for (int i = 0; i < PX_FILES_OPEN; i++) {
         if (run.files[i] == NULL) {
             if (write && path[0] != '/')
@@ -541,7 +541,7 @@ static int api_close(int file) {
     if (run.written[file]) { /* whole: it takes the old one's place; not: it goes, and the old one stays */
         ok = statefs_sync() && ok && !run.write_failed[file];
         char fresh[PX_PATH_MAX + 74];
-        snprintf(fresh, sizeof(fresh), "%s.NEW", run.paths[file]);
+        safefile_new_path(fresh, sizeof(fresh), run.paths[file]); /* it fitted at open */
         if (ok)
             ok = safefile_take_new(run.paths[file]);
         else
@@ -572,8 +572,8 @@ static int api_save(const char *path, const void *data, int size) {
 static int api_remove(const char *path) {
     char full[PX_PATH_MAX + 70], fresh[PX_PATH_MAX + 74];
     bool ok = full_path(path, full, sizeof(full)) && statefs_remove(full) == 0;
-    snprintf(fresh, sizeof(fresh), "%s.NEW", full);
-    if (ok && statefs_file_exists(fresh)) /* or the next read would bring it back */
+    /* Its .NEW too, or the next read would bring it back. */
+    if (ok && safefile_new_path(fresh, sizeof(fresh), full) && statefs_file_exists(fresh))
         statefs_remove(fresh);
     ok = statefs_sync() && ok;
     back_to_app();

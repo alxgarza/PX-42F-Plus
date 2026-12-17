@@ -62,6 +62,70 @@ static void old_record(settings_record_t *r, uint32_t version, size_t cut, const
     memcpy((uint8_t *) r + at, &sum, sizeof(sum));
 }
 
+/* The two sectors (settings.c writes them in turn): which one is read. A
+ * wrong choice resets every setting, or brings back old ones. */
+static _Alignas(8) uint8_t sector[2][SETTINGS_PAGE_SIZE];
+
+/* A page as settings_save() writes it: the record, the rest erased, the count. */
+static void saved(int i, const px_settings_t *s, uint32_t sequence) {
+    memset(sector[i], 0xFF, SETTINGS_PAGE_SIZE);
+    settings_record_make((settings_record_t *) sector[i], s);
+    settings_record_stamp(sector[i], sequence);
+}
+
+static int pick(px_settings_t *out, const px_settings_t *defaults) {
+    const uint8_t *const pages[2] = {sector[0], sector[1]};
+    *out = *defaults;
+    return settings_record_pick(pages, out);
+}
+
+static void two_sectors(void) {
+    px_settings_t a, b, defaults, out;
+    filled(&a, 3);
+    filled(&b, 50);
+    filled(&defaults, 99);
+
+    /* Never saved: both erased. The defaults; the first save goes to sector 1. */
+    memset(sector, 0xFF, sizeof(sector));
+    CHECK(settings_record_sequence(sector[0]) == 0, "an erased page counts as 0");
+    CHECK(pick(&out, &defaults) == 0 && memcmp(&out, &defaults, sizeof(out)) == 0, "both erased: the defaults");
+
+    /* The newer, whichever sector it's in. */
+    saved(0, &a, 5);
+    saved(1, &b, 6);
+    CHECK(pick(&out, &defaults) == 1 && memcmp(&out, &b, sizeof(out)) == 0, "sector 1 newer: not read");
+    saved(0, &a, 7);
+    CHECK(pick(&out, &defaults) == 0 && memcmp(&out, &a, sizeof(out)) == 0, "sector 0 newer: not read");
+
+    /* A power cut in the middle of a save to sector 1: erased only, or cut
+     * short with its count already there. The other one, intact. */
+    saved(0, &a, 7);
+    memset(sector[1], 0xFF, SETTINGS_PAGE_SIZE);
+    CHECK(pick(&out, &defaults) == 0 && memcmp(&out, &a, sizeof(out)) == 0, "the newer erased: the other not read");
+    saved(1, &b, 8);
+    memset(sector[1] + 20, 0xFF, 40);
+    CHECK(pick(&out, &defaults) == 0 && memcmp(&out, &a, sizeof(out)) == 0, "the newer cut short: the other not read");
+
+    /* Older firmware's one record, in sector 0 with no count: read. */
+    memset(sector, 0xFF, sizeof(sector));
+    settings_record_make((settings_record_t *) sector[0], &a);
+    CHECK(pick(&out, &defaults) == 0 && memcmp(&out, &a, sizeof(out)) == 0, "older firmware's record not read");
+
+    /* Both bad: the defaults, and the next save counts on from the newer --
+     * so it's the newest of the three. */
+    saved(0, &a, 9);
+    saved(1, &b, 10);
+    sector[0][10] ^= 1;
+    sector[1][10] ^= 1;
+    CHECK(pick(&out, &defaults) == 1 && memcmp(&out, &defaults, sizeof(out)) == 0, "both bad: not the defaults");
+
+    /* A count damaged with its complement no longer matching: unwritten (0). */
+    saved(0, &a, 9);
+    saved(1, &b, 10);
+    sector[1][SETTINGS_PAGE_SIZE - 1] ^= 0x10;
+    CHECK(pick(&out, &defaults) == 0 && memcmp(&out, &a, sizeof(out)) == 0, "a damaged count still counted");
+}
+
 int main(void) {
     CHECK(SETTINGS_VERSION == 15,
           "SETTINGS_VERSION is %d: add the version before it to older[] (settings_record.c) and to history[] here",
@@ -105,6 +169,8 @@ int main(void) {
     }
     /* The version just before today's must be one of them. */
     CHECK(history[0].version == SETTINGS_VERSION - 1, "the version before today's isn't tested");
+
+    two_sectors();
 
     printf(failures ? "Settings: %d FAILED\n" : "Settings: all passed\n", failures);
     return failures != 0;

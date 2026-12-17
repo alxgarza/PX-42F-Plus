@@ -44,7 +44,10 @@ can be cherry-picked between them.
   the Time Module's numbers (`timemodule.c`), the accuracy factor's above all, and the clock's display.
   And `tests/test_settings.c`: the settings record (`settings_record.c`, no hardware; `settings.c` keeps the flash
   sectors) -- today's layout and every older one an update must read. A new settings version: add the old one to
-  `older[]` there and to the test's `history[]` (the test stops until you do).
+  `older[]` there and to the test's `history[]` (the test stops until you do). It also checks which of the two
+  sectors is read (`settings_record_pick()`). And `tests/test_flashdisk.c`: the drive's write-back cache
+  (`flashdisk.c`, the flash a RAM array, `tests/flashdisk_stub/`) against a model of the drive, calculator and
+  USB turns, the computer writing during flushes -- run it after touching the cache.
 - Graphics demo: `demos/PXGRAPH.raw`, written by `tools/make_graph_demo.py` from Plus42's command table; `--preview DIR` decodes the bytes and draws each page to a PNG with the real `px_draw.c`, `px_layer.c`.
 - User manual: `manual.html` (the screen, fonts, settings, the added commands: a new command gets a row in section 11; not a Plus42/HP-42S manual), built by
   `python3 tools/manual/make_manual.py` from `tools/manual/manual.template.html`. Rebuild it after

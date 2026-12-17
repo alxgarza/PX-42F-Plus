@@ -486,11 +486,20 @@ static void core1_main(void)
     /* The sounds (/SOUNDS, made with the built-ins on first boot), with the
      * same guard: should a boot die loading one -- a broken WAV -- the
      * folder is put aside as /SOUNDS.BAD (the files kept, for the user to
-     * fix) and made again from the built-ins. */
+     * fix) and made again from the built-ins. A /SOUNDS.BAD from before
+     * makes it /SOUNDS.BAD2 ... BAD9: FatFs won't rename over a name, and
+     * a failed move left the broken file in place, so every other start
+     * died on it. */
     bool use_sound_files = true;
     if (powman_hw->scratch[6] == SOUNDS_LOADING_FLAG) {
-        printf("The last boot died loading a sound -- /SOUNDS moved to /SOUNDS.BAD.\n");
-        use_sound_files = statefs_rename(SOUNDS_DIR, SOUNDS_DIR ".BAD") == 0;
+        char bad[24] = SOUNDS_DIR ".BAD";
+        use_sound_files = statefs_rename(SOUNDS_DIR, bad) == 0;
+        for (int i = 2; !use_sound_files && i <= 9; i++) {
+            snprintf(bad, sizeof(bad), SOUNDS_DIR ".BAD%d", i);
+            use_sound_files = statefs_rename(SOUNDS_DIR, bad) == 0;
+        }
+        printf("The last boot died loading a sound -- /SOUNDS %s %s.\n",
+               use_sound_files ? "moved to" : "not moved: no free name like", bad);
     }
     powman_hw->scratch[6] = SOUNDS_LOADING_FLAG;
     debug_checkpoint(CKPT_BOOT_SOUNDS, 0);

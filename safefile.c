@@ -5,9 +5,13 @@
 
 #define NEW_PATH_MAX 176 /* an app's file: its folder (64) and a path (96), and ".NEW" */
 
+bool safefile_new_path(char *out, size_t size, const char *path) {
+    int n = snprintf(out, size, "%s.NEW", path);
+    return n > 0 && (size_t) n < size;
+}
+
 static bool new_path(char *out, const char *path) {
-    int n = snprintf(out, NEW_PATH_MAX, "%s.NEW", path);
-    return n > 0 && n < NEW_PATH_MAX;
+    return safefile_new_path(out, NEW_PATH_MAX, path);
 }
 
 bool safefile_save(const char *path, const void *data, size_t size) {
